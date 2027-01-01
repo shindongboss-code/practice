@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>창공의 전투 3D</title>
+<style>
+  :root { --paper:#f6f1e6; --dim:rgba(246,241,230,.66); --line:rgba(246,241,230,.28); --sig:#ff6a2b; --gold:#ffc861; --navy:9,16,28;
+    --num:Bahnschrift,"DIN Alternate","Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#09101c; color:var(--paper);
+    font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif; user-select:none; -webkit-user-select:none; }
+  [hidden] { display:none !important; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #view { touch-action:none; } #marks { pointer-events:none; }
+  body.playing #view { cursor:none; }
+  button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation; }
+  button:focus-visible { outline:2px solid var(--paper); outline-offset:4px; }
+  #hud { position:fixed; inset:0; pointer-events:none; font-weight:700; text-shadow:0 1px 6px rgba(var(--navy),.7); font-variant-numeric:tabular-nums; }
+  #hud > div { position:absolute; }
+  #tl { left:28px; top:22px; }
+  #score { font:600 44px/1 var(--num); letter-spacing:-.01em; }
+  #combo { margin-top:8px; min-height:24px; color:var(--gold); font-size:16px; }
+  #tr { right:28px; top:22px; text-align:right; font-size:15px; line-height:1.55; } #best { color:var(--dim); font-family:var(--num); font-weight:400; }
+  #bossbar { top:26px; left:50%; width:min(40vw,520px); transform:translateX(-50%); font-size:15px; text-align:center; }
+  #bossbar i { display:block; height:8px; margin-top:8px; background:rgba(var(--navy),.55); box-shadow:0 0 0 1px var(--line); clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,8px 100%); }
+  #bossbar b { display:block; height:100%; background:linear-gradient(90deg,#d92f1b,var(--sig)); transform-origin:left; }
+  #bl { left:28px; bottom:26px; font-size:14px; }
+  #power { display:flex; align-items:center; gap:4px; color:var(--dim); } #power u { width:12px; height:5px; background:rgba(var(--navy),.55); } #power u:first-of-type { margin-left:8px; } #power u.on { background:var(--gold); }
+  #hp { display:flex; gap:5px; margin-top:9px; }
+  #hp i { width:42px; height:16px; background:rgba(var(--navy),.5); box-shadow:inset 0 0 0 1px var(--line); transform:skewX(-24deg); }
+  #hp i.on { background:linear-gradient(#fbf8ef,#cfd6d8); box-shadow:none; } #hp.low i.on { background:linear-gradient(#ff8a5c,#e5361c); }
+  #shield { color:#8fdcff; min-height:22px; }
+  #banner { left:0; right:0; top:25%; text-align:center; font-size:clamp(36px,6.6vw,78px); font-weight:900; letter-spacing:-.04em; line-height:1.15; }
+  #banner small { display:block; margin-bottom:6px; font-size:clamp(15px,1.7vw,21px); letter-spacing:0; font-weight:700; color:var(--gold); } #banner.warn { color:#ff5a3c; }
+  #skills { right:28px; bottom:22px; display:flex; gap:16px; }
+  #skills button { --f:1; pointer-events:auto; position:relative; width:70px; padding:0; font-weight:700; text-shadow:inherit; }
+  #skills .ring { display:grid; place-items:center; width:70px; height:70px; border-radius:50%; background:conic-gradient(var(--gold) calc(var(--f)*1turn),rgba(246,241,230,.2) 0); }
+  #skills .ring::before { content:""; position:absolute; top:3px; left:3px; width:64px; height:64px; border-radius:50%; background:rgba(14,24,40,.86); }
+  #skills svg { position:relative; width:34px; height:34px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linejoin:round; stroke-linecap:round; }
+  #skills b { position:absolute; right:-3px; top:-3px; min-width:24px; height:24px; padding:0 5px; border-radius:12px; background:var(--sig); font:600 15px/24px var(--num); text-shadow:none; }
+  #skills b:empty { display:none; } #skills span { display:block; margin-top:6px; font-size:12px; color:var(--dim); }
+  #skills button.off .ring svg { opacity:.35; } #skills button:active .ring { transform:scale(.94); }
+  #tools { position:fixed; right:28px; top:82px; display:flex; gap:16px; z-index:3; }
+  #tools button { padding:4px 0; font-size:13px; font-weight:700; color:var(--dim); text-shadow:0 1px 5px rgba(var(--navy),.8); } #tools button:hover { color:var(--paper); }
+  #overlay { position:fixed; inset:0; z-index:2; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:6vh 6vw;
+    background:linear-gradient(90deg,rgba(var(--navy),.82),rgba(var(--navy),.5) 36%,rgba(var(--navy),0) 66%); }
+  h1 { margin:0; font-size:clamp(50px,8.6vw,124px); font-weight:900; letter-spacing:-.07em; line-height:1; word-break:keep-all; }
+  #msg { margin:24px 0 0; font-size:18px; line-height:1.7; white-space:pre-line; word-break:keep-all; color:var(--paper); }
+  #go { margin-top:34px; background:var(--sig); color:#180a03; font-size:21px; font-weight:900; padding:15px 62px 16px 34px; clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,0 100%); transition:padding .18s; }
+  #go:hover,#go:focus-visible { background:#ff8450; padding-right:80px; outline:0; }
+  #help { display:grid; grid-template-columns:repeat(3,auto); gap:16px 34px; margin:46px 0 0; font-size:14px; }
+  #help div { border-top:1px solid var(--line); padding-top:9px; } #help dt { font-weight:800; } #help dd { margin:3px 0 0; color:var(--dim); }
+  @media (max-width:700px) {
+    #overlay { justify-content:flex-end; padding:24px 22px 30px; background:linear-gradient(0deg,rgba(var(--navy),.94) 38%,rgba(var(--navy),0) 78%); }
+    #msg { margin-top:12px; font-size:15px; } #go { margin-top:18px; } #help { grid-template-columns:repeat(2,auto); gap:9px 22px; margin-top:22px; font-size:13px; } #help div { padding-top:6px; }
+    #tl { left:18px; top:16px; } #tr { right:18px; top:16px; } #tools { right:18px; top:74px; } #score { font-size:34px; } #bossbar { top:118px; width:72vw; }
+    #skills { right:14px; bottom:14px; gap:10px; } #bl { left:18px; bottom:122px; } #hp i { width:30px; height:13px; }
+  }
+  @media (max-height:520px) { #overlay { padding-block:12px; } #help { margin-top:12px; gap:5px 24px; font-size:12px; } #help div { padding-top:3px; } #msg { margin-top:6px; font-size:14px; } h1 { font-size:42px; } #go { margin-top:10px; padding-block:9px; font-size:17px; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D 비행 슈팅 게임 화면"></canvas>
+<canvas id="marks" aria-hidden="true"></canvas>
+<div id="hud" hidden>
+  <div id="tl"><div id="score">0</div><div id="combo"></div></div>
+  <div id="tr"><div id="stageName"></div><div id="best"></div></div>
+  <div id="bossbar" hidden><span id="bossName"></span><i><b id="bossHp"></b></i></div>
+  <div id="bl"><div id="shield"></div><div id="power">화력<u></u><u></u><u></u><u></u><u></u></div><div id="hp"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div id="banner"></div>
+  <div id="skills">
+    <button id="sRoll" aria-label="회피 기동"><div class="ring"><svg viewBox="0 0 32 32"><path d="M6 19a10.500 10.500 0 1 1 5 6.500M6 19l-3-4.500M6 19l4.500-2.500"/><path d="M16 10.500l1.500 5 5.500 2.500h-5.500L16 21l-1.500-3H9l5.500-2.500z" fill="currentColor" stroke="none"/></svg></div><b></b><span>Shift</span></button>
+    <button id="sMissile" aria-label="유도 미사일"><div class="ring"><svg viewBox="0 0 32 32"><path d="M26 6c-5 0-8 2-11 5l-6 6 6 6 6-6c3-3 5-6 5-11z"/><path d="M11 15l-5 1-2 4 5-.5M17 21l-1 5-4 2 .5-5M9 23l-4 4"/><circle cx="20" cy="12" r="1.800"/></svg></div><b></b><span>C</span></button>
+    <button id="sBomb" aria-label="폭탄"><div class="ring"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.500"/><path d="M16 3v5M16 24v5M3 16h5M24 16h5M6.800 6.800l3.600 3.600M21.600 21.600l3.600 3.600M25.200 6.800l-3.600 3.600M10.400 21.600l-3.600 3.600"/></svg></div><b></b><span>X</span></button>
+  </div>
+</div>
+<div id="tools"><button id="mute"></button><button id="pause" hidden>일시정지</button></div>
+<section id="overlay">
+  <h1 id="title"></h1>
+  <p id="msg"></p>
+  <button id="go"></button>
+  <dl id="help">
+    <div><dt>마우스 · 방향키</dt><dd>비행 (WASD도 가능)</dd></div>
+    <div><dt>왼쪽 클릭 · 스페이스</dt><dd>기관포 연사</dd></div>
+    <div><dt>오른쪽 클릭 · C</dt><dd>유도 미사일</dd></div>
+    <div><dt>Shift</dt><dd>회피하며 탄환 튕겨내기</dd></div>
+    <div><dt>X</dt><dd>폭탄</dd></div>
+    <div><dt>P · M</dt><dd>일시정지 · 소리</dd></div>
+  </dl>
+</section>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} }
+};
+
+/* ================= 행렬 (열 우선) ================= */
+function mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3];
+  return o;
+}
+function perspective(fov, asp, n, f) {
+  const t = 1 / Math.tan(fov / 2);
+  return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]);
+}
+const ortho = (w, h, n, f) => new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
+const norm = v => { const l = Math.hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function lookAt(e, t, up) {
+  const z = norm([e[0] - t[0], e[1] - t[1], e[2] - t[2]]), x = norm(cross(up, z)), y = cross(z, x);
+  return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]);
+}
+function model(x, y, z, yaw = 0, pitch = 0, roll = 0, s = 1) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  return new Float32Array([
+    (cy * cr + sy * sp * sr) * s, cp * sr * s, (-sy * cr + cy * sp * sr) * s, 0,
+    (-cy * sr + sy * sp * cr) * s, cp * cr * s, (sy * sr + cy * sp * cr) * s, 0,
+    sy * cp * s, -sp * s, cy * cp * s, 0, x, y, z, 1]);
+}
+
+/* ================= WebGL ================= */
+const view = $('view'), marks = $('marks'), g2 = marks.getContext('2d');
+const gl = view.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+
+// 색은 모두 선형 공간(HDR)에서 계산하고 마지막 단계에서 화면용으로 변환한다
+const COMMON = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2DShadow;
+uniform vec3 uCam, uZen, uHor, uSun, uLight, uLightCol, uGround, uL1; uniform float uTime, uScroll, uOff; uniform vec4 uH; uniform float uTh, uSnow; uniform sampler2D uNoise;
+float hash(ivec2 p){ uvec2 q=uvec2(p)*uvec2(1597334677u,3812015801u); uint n=(q.x^q.y)*1597334677u; n^=n>>15; n*=2246822519u; return float(n>>8)/16777216.; }
+float noise(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); ivec2 c=ivec2(i);
+  return mix(mix(hash(c),hash(c+ivec2(1,0)),f.x),mix(hash(c+ivec2(0,1)),hash(c+ivec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ return noise(p)*.56+noise(p*2.1+17.)*.29+noise(p*4.3+41.)*.15; }
+// 가운데는 비행 통로, 양옆은 산. uH = (바닥 높이, 산 높이, 능선, 계단). landHeight()와 같은 식이어야 한다
+float height(vec2 p){
+  float n=fbm(p*.013), v=mix(n,1.-abs(2.*n-1.),uH.z), t=v*6.;
+  v=mix(v,(floor(t)+smoothstep(.55,1.,fract(t)))/6.,uH.w)+(noise(p*.09)-.5)*.07;
+  float m=smoothstep(16.,72.,abs(p.x+12.*sin(p.y*.008)));
+  float flr=uH.x+noise(p*.06)*1.6+smoothstep(.66,.88,noise(p*.035+9.))*3.4*(1.-uH.w);
+  return mix(flr,(v-uTh)*uH.y,m);
+}
+vec3 air(vec3 d){ return mix(uHor,uZen,1.-exp(-max(d.y,0.)*3.4)); }
+vec3 sky(vec3 d){ float s=max(dot(d,uSun),0.); return air(d)+uLightCol*(pow(s,7.)*.035+pow(s,48.)*.09+pow(s,420.)*.5); }
+vec3 amb(vec3 N){ return mix(uGround*.55,mix(uZen,uHor,.45)*1.05,N.y*.5+.5); }
+vec3 fog(vec3 c,vec3 w){ vec3 v=w-uCam; float d=length(v); v/=d; float f=1.-exp(-pow(d*.0042,1.7)); f=mix(f,1.,smoothstep(320.,468.,d));
+  float s=max(dot(v,uSun),0.); return mix(c,air(vec3(v.x,max(v.y,0.),v.z))+uLightCol*pow(s,7.)*.035,f); }
+`;
+const SHADOW = `uniform sampler2DShadow uShadow; uniform mat4 uLVP;
+float shade(vec3 w){ vec3 s=(uLVP*vec4(w,1.)).xyz*.5+.5; if(any(lessThan(s,vec3(.01)))||any(greaterThan(s,vec3(.99)))) return 1.;
+  float a=0.; for(int i=0;i<4;i++) a+=texture(uShadow,vec3(s.xy+(vec2(i&1,i>>1)-.5)/1300.,s.z-.0022)); return a*.25; }
+float cloudShade(vec2 p){ return mix(.42,1.,smoothstep(.4,.56,texture(uNoise,p*.0031).b)); }
+`;
+const QUAD = `#version 300 es
+layout(location=0) in vec2 aP; out vec2 v; void main(){ v=aP*.5+.5; gl_Position=vec4(aP,.99999,1.); }`;
+const SRC = {
+  mesh: [COMMON + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec2 aM;
+    uniform mat4 uVP,uM; out vec3 vW,vN,vO,vK; out vec4 vC; out vec2 vM;
+    void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vO=aP; vK=aN; vC=aC; vM=aM; gl_Position=uVP*w; }`,
+  COMMON + SHADOW + `in vec3 vW,vN,vO,vK; in vec4 vC; in vec2 vM; uniform vec3 uTint; uniform float uFlash,uPanel; out vec4 o;
+    void main(){ vec3 N=normalize(vN),V=normalize(uCam-vW),b=vC.rgb*uTint; float r=vM.y,metal=vM.x,nv=max(dot(N,V),.02);
+      if(r>.2&&vC.a<.5){ // 외판 이음새와 얼룩
+        vec3 a=abs(vK); vec2 q=(a.y>=a.x&&a.y>=a.z*.8?vO.xz:a.x>a.z?vO.yz:vO.xy)*uPanel; q.x*=1.35; q.x+=.5*mod(floor(q.y),2.);
+        vec2 f=fract(q),w=fwidth(q)*.9+.012,e=min(f,1.-f); float ln=1.-min(smoothstep(0.,w.x,e.x),smoothstep(0.,w.y,e.y)); ln*=1.-smoothstep(.12,.4,max(w.x,w.y));
+        float h=hash(ivec2(floor(q))); vec4 g=texture(uNoise,vO.xz*.13+vO.y*.21);
+        b*=(1.-ln*.55)*(.94+.1*h)*(.82+.34*g.b); r=clamp(r+(g.a-.5)*.25+ln*.2,.12,1.); }
+      float ndl=max(dot(N,uLight),0.),sh=shade(vW+N*.3); vec3 H=normalize(uLight+V),F0=mix(vec3(.045),b,metal);
+      float pw=clamp(2./(r*r*r*r+.0004)-2.,2.,3000.),D=min((pw+8.)*.04*pow(max(dot(N,H),0.),pw),14.);
+      vec3 am=amb(N),R=reflect(-V,N),env=mix(mix(uGround*.6,uHor*.8,smoothstep(-.6,0.,R.y)),sky(R),smoothstep(-.06,.06,R.y)); env=mix(env,am,r*r);
+      vec3 Fe=F0+(max(vec3(1.-r),F0)-F0)*pow(1.-nv,5.);
+      vec3 c=b*(1.-metal)*(am+uLightCol*ndl*sh*.62)+F0*D*uLightCol*ndl*sh*.5+env*Fe*1.1;
+      c+=uLightCol*pow(1.-nv,3.)*max(dot(N,uSun),0.)*.22*(.3+b); c=mix(c,b*4.2,vC.a);
+      o=vec4(mix(fog(c,vW),vec3(2.4),uFlash),1.); }`],
+  depth: [`#version 300 es
+    layout(location=0) in vec3 aP; uniform mat4 uVP,uM; void main(){ gl_Position=uVP*uM*vec4(aP,1.); }`,
+    `#version 300 es
+    precision highp float; void main(){}`],
+  land: [COMMON + `layout(location=0) in vec2 aP; uniform mat4 uVP; out vec3 vW,vN; out vec2 vP;
+    void main(){ float z=aP.y+mod(uScroll,3.2)+uOff; vP=vec2(aP.x,z-uScroll); float h=height(vP); vec2 e=vec2(1.7,0.);
+      vN=vec3(h-height(vP+e),1.7,h-height(vP+e.yx)); vW=vec3(aP.x,h,z); gl_Position=uVP*vec4(vW,1.); }`,
+  COMMON + SHADOW + `in vec3 vW,vN; in vec2 vP; uniform vec3 uL0,uL2; out vec4 o;
+    void main(){ if(vW.y<-1.5) discard; vec3 G=normalize(vN),N=G; float dist=length(vW-uCam),near=1.-smoothstep(60.,260.,dist);
+      vec4 a=texture(uNoise,vP*.017),d=texture(uNoise,vP*.12),s=texture(uNoise,vec2(vP.x*.7+vP.y*.7,vW.y*1.3)*.045);
+      float steep=smoothstep(.86,.62,G.y+(a.b-.5)*.35);
+      N.xz+=(a.rg-.5)*.9+(d.rg-.5)*1.1*near*(1.-steep)+(s.rg-.5)*2.2*steep; N=normalize(N);
+      float y=vW.y+(a.b-.5)*5.;
+      vec3 sand=uL0*(.8+.4*d.b),grass=mix(uL1*.62,uL1*1.12+vec3(.03,.015,.005),smoothstep(.3,.7,a.a))*(.55+.9*d.b);
+      vec3 c=mix(sand,grass,smoothstep(1.4,3.4,y));
+      float band=texture(uNoise,vec2(.37,vW.y*.021+a.b*.05)).b; vec3 rock=uL2*(.5+1.*s.b); rock=mix(rock,rock*mix(vec3(.55,.45,.45),vec3(1.5,1.32,1.1),smoothstep(.35,.65,band)),max(uH.w,.25));
+      c=mix(c,rock,max(steep,smoothstep(34.,52.,y)*.8*(1.-uSnow)));
+      c=mix(c,vec3(.78,.86,.98),uSnow*smoothstep(3.,13.,y)*smoothstep(.5,.78,N.y+(d.b-.5)*.3));
+      c*=mix(.5,1.,smoothstep(-.1,.8,vW.y+(d.b-.5)*.4)); float ao=mix(1.,.45+.9*mix(d.b,s.b,steep),.6);
+      float sun=max(dot(N,uLight),0.)*smoothstep(-.05,.2,dot(G,uLight))*shade(vW)*cloudShade(vP);
+      o=vec4(fog(c*(amb(N)*ao+uLightCol*sun*.72),vW),1.); }`],
+  water: [COMMON + `layout(location=0) in vec2 aP; uniform mat4 uVP; out vec3 vW; out float vH; out vec2 vP;
+    void main(){ float z=aP.y+mod(uScroll,3.2)+uOff; vP=vec2(aP.x,z-uScroll); vH=height(vP); vW=vec3(aP.x,0.,z); gl_Position=uVP*vec4(vW,1.); }`,
+  COMMON + SHADOW + `in vec3 vW; in float vH; in vec2 vP; uniform vec3 uDeep,uShal,uL0; out vec4 o;
+    void main(){ if(vH>.35) discard; float dist=length(vW-uCam),k=1./(1.+dist*.011),t=uTime,d=max(-vH,0.);
+      vec4 a=texture(uNoise,vP*.016+vec2(t*.006,t*.01)),b=texture(uNoise,vP*.055+vec2(-t*.016,t*.012)),e=texture(uNoise,vP*.17+vec2(t*.03,-t*.022));
+      vec3 N=normalize(vec3((a.rg-.5)*.55+(b.rg-.5)*.6+(e.rg-.5)*.42,1.).xzy*vec3(k,1.,k)),V=normalize(uCam-vW),R=reflect(-V,N); R.y=abs(R.y);
+      float sh=shade(vW),cs=cloudShade(vP),nv=max(dot(N,V),0.),F=.025+.8*pow(1.-nv,5.);
+      vec3 body=mix(uShal,uDeep,1.-exp(-d*.62)); body=mix(body,uL0*.75,exp(-d*2.4)*.55); body*=.75+.5*b.b;
+      vec3 c=body*(amb(vec3(0.,1.,0.))*.8+uLightCol*.42*mix(.4,1.,sh)*cs);
+      vec3 rf=sky(R); rf=mix(rf,uL1*(uZen+uHor)*.5,.75*smoothstep(.3,.04,R.y)*smoothstep(.12,.5,abs(R.x+vW.x*.002))*(1.-uH.w)); c=mix(c,rf,F);
+      float sp=max(dot(R,uSun),0.); c+=uLightCol*(pow(sp,700.)*9.+pow(sp,90.)*.35)*cs*mix(.5,1.,sh);
+      c+=uShal*uLightCol*.16*smoothstep(.56,.75,a.b*.5+b.b*.5)*k;
+      float w=.5+.5*sin(d*5.5-t*1.5+a.b*9.),fo=smoothstep(1.,.0,d)*smoothstep(.42,.72,e.b*.55+b.a*.35+w*.3)+smoothstep(.3,0.,d)*.7;
+      c=mix(c,vec3(.8,.86,.88)*(amb(vec3(0.,1.,0.))+uLightCol*.5*sh*cs),clamp(fo,0.,.9)*step(uH.w,.5));
+      o=vec4(fog(c,vW),1.); }`],
+  tree: [COMMON + `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=4) in vec4 aI;
+    uniform mat4 uVP; uniform float uGrow; out vec3 vW,vN,vC; out vec2 vP;
+    void main(){ float r=fract(aI.x*7.31+aI.z*3.17)*6.283,s=aI.w*uGrow,c=cos(r),n=sin(r); mat2 m=mat2(c,n,-n,c); vec3 q=aP; q.xz=m*q.xz; vN=aN; vN.xz=m*vN.xz;
+      vP=aI.xz; vW=vec3(aI.x,aI.y,aI.z+uScroll)+q*s; vC=aC.rgb*(.7+.6*fract(r*5.7))*mix(.35,1.15,clamp(aP.y/1.5,0.,1.)); gl_Position=uVP*vec4(vW,1.); }`,
+  COMMON + SHADOW + `in vec3 vW,vN,vC; in vec2 vP; out vec4 o;
+    void main(){ vec3 N=normalize(vN),c=mix(vC,vec3(.75,.84,.97),uSnow*smoothstep(.25,.6,N.y)); float s=max(dot(N,uLight)*.75+.25,0.)*cloudShade(vP)*shade(vW);
+      o=vec4(fog(c*(amb(N)+uLightCol*s*.62),vW),1.); }`],
+  sky: [`#version 300 es
+    layout(location=0) in vec2 aP; out vec2 v; void main(){ v=aP; gl_Position=vec4(aP,.99999,1.); }`,
+  COMMON + `in vec2 v; uniform vec3 uRt,uUp,uFw; uniform float uStars; out vec4 o;
+    void main(){ vec3 d=normalize(uFw+uRt*v.x+uUp*v.y); float y=max(d.y,0.); vec3 c=sky(vec3(d.x,y,d.z)); float s=max(dot(d,uSun),0.);
+      if(uStars>.01){ vec2 q=d.xz/(d.y+.35)*70.; ivec2 i=ivec2(floor(q)); float h=hash(i); vec2 f=fract(q)-.5-(vec2(hash(i+7),hash(i+31))-.5)*.6;
+        c+=step(.86,h)*smoothstep(.13,.0,length(f))*uStars*(1.+sin(uTime*2.+h*90.))*smoothstep(.02,.25,y)*(h-.8)*6.;
+        c+=vec3(.05,.06,.13)*uStars*pow(texture(uNoise,d.xy*.5+.2).b*texture(uNoise,d.xy*1.6).b*2.2,2.); }
+      float disc=smoothstep(.99895,.9992,dot(d,uSun)); c+=disc*mix(uLightCol*14.,vec3(2.6,2.7,2.9)*(.5+.8*texture(uNoise,d.xy*3.).b),uStars);
+      vec2 u=d.xz/(y+.1); vec4 n=texture(uNoise,u*.07+vec2(0.,-uTime*.0012)),m=texture(uNoise,u*.23+vec2(0.,-uTime*.002)*vec2(1.,1.5));
+      float ci=smoothstep(.5,.85,n.b*.72+m.b*.36)*smoothstep(.03,.3,y); c=mix(c,(uHor*1.1+uLightCol*(.16+pow(s,12.)*.5)),ci*.62);
+      float az=atan(d.x,-d.z),bk=texture(uNoise,vec2(az*.22,.31)).b,dt=texture(uNoise,vec2(az*.9,y*2.2)).a,top=.01+.34*max(bk-.36,0.); // 수평선의 먼 적운
+      float cu=smoothstep(0.,.035,top+(dt-.5)*.09-y); vec3 cc=mix(uHor*.82,uHor*.75+uLightCol*.3,smoothstep(.3,.8,dt+y*2.)); c=mix(c,cc,cu*.8*smoothstep(0.,.05,y));
+      o=vec4(c,1.); }`],
+  fx: [`#version 300 es
+    precision highp float; layout(location=0) in vec2 aQ; layout(location=1) in vec3 a0; layout(location=2) in vec3 a1; layout(location=3) in vec2 aW; layout(location=4) in vec4 aC;
+    uniform mat4 uV,uP; out vec2 vL; out float vS,vD; flat out float vK,vR; out vec4 vC;
+    void main(){ vec3 a=(uV*vec4(a0,1.)).xyz,b=(uV*vec4(a1,1.)).xyz; a.z=min(a.z,-.3); b.z=min(b.z,-.3);
+      vec2 d=b.xy/-b.z-a.xy/-a.z; float l=length(d); vec2 u=l>1e-4?d/l:vec2(1.,0.); float hl=length(b.xy-a.xy)*.5/aW.x; if(l<=1e-4) hl=0.;
+      vec3 p=aQ.x<0.?a:b; p.xy+=(u*aQ.x+vec2(-u.y,u.x)*aQ.y)*aW.x; vL=vec2(aQ.x*(hl+1.),aQ.y); vS=hl; vK=floor(aW.y); vR=fract(aW.y); vC=aC; vD=-p.z; gl_Position=uP*vec4(p,1.); }`,
+  COMMON + `in vec2 vL; in float vS,vD; flat in float vK,vR; in vec4 vC; uniform vec3 uLV; out vec4 o;
+    void main(){ float d=length(vec2(max(abs(vL.x)-vS,0.),vL.y)); if(d>1.) discard;
+      if(vK<.5){ float f=1.-d; o=vec4(vC.rgb*vC.a*f*f*(1.+f),0.); }
+      else if(vK<1.5){ float a=smoothstep(1.,.84,d); vec3 c=mix(vec3(2.2,2.,1.9),vC.rgb*1.5,smoothstep(.12,.46,d)); c=mix(c,vC.rgb*.12,smoothstep(.74,.92,d)); o=vec4(c*a,a)*vC.a; }
+      else if(vK<2.5){ float f=smoothstep(.7,.95,d)*smoothstep(1.,.95,d); o=vec4(vC.rgb*f*vC.a,0.); }
+      else if(vK>5.5){ float t=clamp((vL.x+vS)/(2.*vS+.01),0.,1.),w=mix(1.,.18,t),q=abs(vL.y)/w,e=exp(-q*q*3.5)*pow(1.-t,1.3); float di=.65+.9*pow(abs(cos(t*15.)),6.)*(1.-t);
+        o=vec4((mix(vC.rgb,vec3(1.2,1.1,1.3),exp(-q*q*9.)*(1.-t)))*e*di*vC.a*smoothstep(1.,.7,abs(vL.y)),0.); }
+      else { float cr=cos(vR*6.28),sr=sin(vR*6.28); vec2 q=mat2(cr,sr,-sr,cr)*vL; vec4 n=texture(uNoise,q*.16+vR*7.3),m=texture(uNoise,q*.4+vR*3.1+uTime*.02);
+        float den=n.a*.6+m.a*.4; vec3 S=vec3(vL,sqrt(max(1.-d*d,0.))); S.xy+=(n.rg-.5)*1.4; S=normalize(S); float li=clamp(dot(S,uLV)*.6+.45,0.,1.);
+        if(vK<3.5){ float a=vC.a*smoothstep(0.,.55,(1.-d*d)*1.25-(1.-den)*1.05); o=vec4(vC.rgb*(amb(vec3(0.,1.,0.))+uLightCol*li*.6)*a,a); }
+        else if(vK<4.5){ float f=vC.a,a=smoothstep(0.,.2,(1.-d)*1.5-(1.-den)*(1.75-f*1.3)); float h=clamp(f*1.5-d*.55+(den-.5)*1.3-.25,0.,1.);
+          vec3 c=vec3(.035,.03,.032)*(1.+uLightCol*li)+vec3(4.2,1.,.11)*h*h+vec3(3.,2.3,1.2)*pow(h,6.)*1.3; a*=smoothstep(0.,.3,f); o=vec4(c*a,a); }
+        else { float a=vC.a*smoothstep(0.,.42,(1.-d*d)*1.2-(1.-den)*.95)*smoothstep(4.,26.,vD); vec3 c=vC.rgb*(mix(uZen,uHor,.6)*.72+uLightCol*li*li*.52); c=mix(c,uHor,smoothstep(120.,440.,vD)*.8); o=vec4(c*a,a); } } }`],
+  blur: [QUAD, `#version 300 es
+    precision highp float; in vec2 v; uniform sampler2D uT; uniform vec2 uD; uniform float uCut; out vec4 o;
+    vec3 s(vec2 p){ return texture(uT,p).rgb; }
+    vec3 b(vec2 p){ vec3 c=min(s(p),vec3(10.)); float l=max(c.r,max(c.g,c.b)); return c*smoothstep(uCut,uCut*1.9,l); }
+    void main(){ if(uCut>0.) o=vec4((b(v+uD)+b(v-uD)+b(v+uD*vec2(1.,-1.))+b(v+uD*vec2(-1.,1.)))*.25,1.);
+      else o=vec4(s(v)*.227+(s(v+uD*1.385)+s(v-uD*1.385))*.316+(s(v+uD*3.231)+s(v-uD*3.231))*.0703,1.); }`],
+  rays: [QUAD, `#version 300 es
+    precision highp float; in vec2 v; uniform sampler2D uT; uniform vec2 uD; out vec4 o;
+    void main(){ vec2 s=(uD-v)/22.*.85,p=v+s*fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5); vec3 c=vec3(0.); float w=1.; for(int i=0;i<22;i++){ c+=min(texture(uT,p).rgb,vec3(3.))*w*smoothstep(.3,.06,length((p-uD)*vec2(1.5,1.))); w*=.94; p+=s; } o=vec4(c/22.,1.); }`],
+  post: [QUAD, `#version 300 es
+    precision highp float; in vec2 v; uniform sampler2D uT,uB,uW,uR; uniform float uHurt,uWhite,uRay,uTime; out vec4 o;
+    void main(){ vec3 c=texture(uT,v).rgb+texture(uB,v).rgb*.3+texture(uW,v).rgb*.26+texture(uR,v).rgb*uRay; float r=length((v-.5)*vec2(1.15,1.));
+      c=mix(c,vec3(.55,.01,.0),uHurt*smoothstep(.25,.8,r)); c+=vec3(1.9,1.7,1.3)*uWhite; c*=.82*(1.-.5*smoothstep(.35,.9,r));
+      c=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.); c=pow(c,vec3(1./2.2)); float g=dot(c,vec3(.3,.59,.11)); c=mix(vec3(g),c,1.08);
+      o=vec4(c+(fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.99,78.23)))*43758.5)-.5)*.012,1.); }`]
+};
+const prog = {};
+function buildPrograms() {
+  for (const [name, [vs, fs]] of Object.entries(SRC)) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a] = gl.getUniformLocation(p, a); }
+    prog[name] = { p, u };
+  }
+}
+function vao(data, attrs, index) {
+  const a = gl.createVertexArray(); gl.bindVertexArray(a);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const stride = attrs.reduce((x, y) => x + y, 0) * 4; let off = 0;
+  attrs.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, off); off += n * 4; });
+  if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); }
+  gl.bindVertexArray(null);
+  return { a, n: index ? index.length : data.byteLength / stride };
+}
+// 이어 붙여도 경계가 없는 잡음 그림. RG=기울기, B=구름형 잡음, A=뭉게뭉게한 세포형 잡음
+let noiseTex;
+function buildNoise() {
+  const S = 512, h = new Float32Array(S * S), w = new Float32Array(S * S), rnd = (x, y, s) => ihash(x + s * 131, y + s * 57);
+  for (let o = 0, f = 4, a = .5; o < 6; o++, f *= 2, a *= .52) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S * f, v = y / S * f, i = u | 0, j = v | 0, p = u - i, q = v - j, s = p * p * (3 - 2 * p), t = q * q * (3 - 2 * q), i1 = (i + 1) % f, j1 = (j + 1) % f;
+    h[y * S + x] += a * ((rnd(i, j, o) * (1 - s) + rnd(i1, j, o) * s) * (1 - t) + (rnd(i, j1, o) * (1 - s) + rnd(i1, j1, o) * s) * t);
+  }
+  for (const [f, a, o] of [[7, .55, 20], [15, .3, 30], [31, .15, 40]]) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S * f, v = y / S * f, i = u | 0, j = v | 0; let m = 9;
+    for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const ci = (i + dx + f) % f, cj = (j + dy + f) % f, ex = i + dx + rnd(ci, cj, o) - u, ey = j + dy + rnd(ci, cj, o + 5) - v; m = Math.min(m, ex * ex + ey * ey); }
+    w[y * S + x] += a * (1 - Math.min(1, Math.sqrt(m)));
+  }
+  const fit = z => { let lo = 9, hi = -9; for (const k of z) { lo = Math.min(lo, k); hi = Math.max(hi, k); } for (let i = 0; i < z.length; i++) z[i] = (z[i] - lo) / (hi - lo); }; fit(h); fit(w);
+  const d = new Uint8Array(S * S * 4), at = (x, y) => h[((y + S) % S) * S + (x + S) % S];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = (y * S + x) * 4; d[k] = clamp(128 + (at(x - 1, y) - at(x + 1, y)) * 1500, 0, 255); d[k + 1] = clamp(128 + (at(x, y - 1) - at(x, y + 1)) * 1500, 0, 255); d[k + 2] = h[y * S + x] * 255; d[k + 3] = w[y * S + x] * 255; }
+  noiseTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+}
+// 셰이더의 height()와 같은 식: 나무를 땅 위에 심을 때 쓴다
+function ihash(x, y) { let n = Math.imul(Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801), 1597334677); n ^= n >>> 15; n = Math.imul(n, 2246822519); return (n >>> 8) / 16777216; }
+function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), p = x - i, q = y - j, s = p * p * (3 - 2 * p), t = q * q * (3 - 2 * q); return (ihash(i, j) * (1 - s) + ihash(i + 1, j) * s) * (1 - t) + (ihash(i, j + 1) * (1 - s) + ihash(i + 1, j + 1) * s) * t; }
+const sstep = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+function landHeight(x, y) {
+  const H = cur.h, n = vnoise(x * .013, y * .013) * .56 + vnoise(x * .0273 + 17, y * .0273 + 17) * .29 + vnoise(x * .0559 + 41, y * .0559 + 41) * .15;
+  let v = n + (1 - Math.abs(2 * n - 1) - n) * H[2]; const t = v * 6;
+  v += ((Math.floor(t) + sstep(.55, 1, t - Math.floor(t))) / 6 - v) * H[3]; v += (vnoise(x * .09, y * .09) - .5) * .07;
+  const m = sstep(16, 72, Math.abs(x + 12 * Math.sin(y * .008))), flr = H[0] + vnoise(x * .06, y * .06) * 1.6 + sstep(.66, .88, vnoise(x * .035 + 9, y * .035 + 9)) * 3.4 * (1 - H[3]);
+  return flr + ((v - cur.th) * H[1] - flr) * m;
+}
+
+/* ================= 기체 모델 (기수는 -z 방향) ================= */
+const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+// 재질: [금속성, 거칠기]
+const MAT = { paint: [.25, .38], matte: [.05, .7], metal: [.95, .34], dark: [.6, .55], glass: [.75, .06], gloss: [.35, .16] };
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+function build(fn) {
+  const v = [];
+  const face = (P, N, ix, k, em, m) => { for (const i of ix) v.push(...P[i], ...N[i], ...k, em, ...m); };
+  // 단면 [위치, 중심y, 반지름x, 반지름y]을 부드러운 곡면으로 잇는다. sq가 크면 네모난 단면
+  const loft = (secs, col, { mat = 'paint', n = 18, sub = 5, x = 0, z = 0, axis = 'z', em = 0, sq = 2, hard = false, rot = 0, jit = 0, cap = true } = {}) => {
+    const k = hex(col), m = MAT[mat]; let rows = secs;
+    if (!hard && secs.length > 2) {
+      const L = secs.length, tan = secs.map((_, i) => [1, 2, 3].map(c => {
+        const d = j => (secs[j + 1][c] - secs[j][c]) / ((secs[j + 1][0] - secs[j][0]) || 1e-3);
+        if (i === 0) return d(0); if (i === L - 1) return d(L - 2); const a = d(i - 1), b = d(i); return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+      }));
+      rows = [];
+      for (let i = 0; i < L - 1; i++) for (let s = 0; s < sub + (i === L - 2); s++) {
+        const t = s / sub, h = secs[i + 1][0] - secs[i][0], t2 = t * t, t3 = t2 * t;
+        rows.push([secs[i][0] + h * t, ...[1, 2, 3].map(c => (2 * t3 - 3 * t2 + 1) * secs[i][c] + (t3 - 2 * t2 + t) * h * tan[i][c - 1] + (3 * t2 - 2 * t3) * secs[i + 1][c] + (t3 - t2) * h * tan[i + 1][c - 1])]);
+      }
+    }
+    const pw = (q, e) => Math.sign(q) * Math.abs(q) ** e;
+    const ring = ([t, y, rx, ry]) => Array.from({ length: n }, (_, i) => { const j = 1 + rand(-jit, jit); rx *= j; ry *= j; const a = (i + .5) / n * TAU + rot, c = pw(Math.cos(a), 2 / sq) * rx, s = pw(Math.sin(a), 2 / sq) * ry; return axis === 'z' ? [x + c, y + s, t + z] : [x + c, t, z + s]; });
+    const out = (axis === 'z' ? 1 : -1) * (rows[rows.length - 1][0] < rows[0][0] ? -1 : 1); // 법선이 바깥을 향하는 부호
+    const R = rows.map(ring), mid = r => axis === 'z' ? [x, rows[r][1], rows[r][0] + z] : [x, rows[r][0], z];
+    const nor = (r, i, a, b) => { const q = norm(cross(sub3(R[r][(i + 1) % n], R[r][(i + n - 1) % n]), sub3(R[b][i], R[a][i]))); return out < 0 ? q.map(c => -c) : q; };
+    for (let r = 0; r + 1 < R.length; r++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, lo = hard ? r : Math.max(0, r - 1), hi = hard ? r + 1 : Math.min(R.length - 1, r + 2);
+      const P = [R[r][i], R[r][j], R[r + 1][j], R[r + 1][i]], N = [nor(r, i, lo, r + 1), nor(r, j, lo, r + 1), nor(r + 1, j, r, hi), nor(r + 1, i, r, hi)];
+      face(P, N, [0, 1, 2, 0, 2, 3], k, em, m);
+    }
+    if (cap) for (const [r, s] of [[0, -1], [R.length - 1, 1]]) { const q = s * Math.sign(rows[R.length - 1][0] - rows[0][0]), N = axis === 'z' ? [0, 0, q] : [0, q, 0], P = [mid(r), ...R[r]]; for (let i = 0; i < n; i++) face(P, Array(n + 1).fill(N), [0, i + 1, (i + 1) % n + 1], k, em, m); }
+  };
+  // 날개꼴 단면의 날개. pts = 뿌리앞, 끝앞, 끝뒤, 뿌리뒤. bands = 색 띠 [시작, 끝, 색]
+  const PROF = [[0, 0], [.03, .4], [.12, .8], [.36, 1], [.7, .62], [1, .06]];
+  const wing = (pts, th, col, { mat = 'paint', up = false, pair = true, bands = [], tip = .45, em = 0 } = {}) => {
+    const spans = [...new Set([0, .25, .5, .75, .97, 1, ...bands.flatMap(b => [b[0], b[1]])])].sort((a, b) => a - b), lerp = (a, b, t) => a.map((c, i) => c + (b[i] - c) * t);
+    for (const s of pair ? [1, -1] : [1]) for (const f of [1, -1]) {
+      const G = spans.map(t => { const a = lerp(pts[0], pts[1], t), b = lerp(pts[3], pts[2], t), k = t === 1 ? .05 : 1 + (tip - 1) * t; return PROF.map(([c, h]) => { const q = lerp(a, b, c), o = f * h * k * th / 2; return up ? [s * q[0] + o, q[1], q[2]] : [s * q[0], q[1] + o, q[2]]; }); });
+      const nr = (i, j) => { const a = G[Math.max(0, i - 1)][j], b = G[Math.min(G.length - 1, i + 1)][j], c = G[i][Math.max(0, j - 1)], d = G[i][Math.min(5, j + 1)]; const q = norm(cross(sub3(b, a), sub3(d, c))); return q[up ? 0 : 1] * f < 0 ? q.map(e => -e) : q; };
+      for (let i = 0; i + 1 < G.length; i++) { const t = (spans[i] + spans[i + 1]) / 2, band = bands.find(b => t > b[0] && t < b[1]), k = hex(band ? band[2] : col);
+        for (let j = 0; j < 5; j++) face([G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]], [nr(i, j), nr(i + 1, j), nr(i + 1, j + 1), nr(i, j + 1)], [0, 1, 2, 0, 2, 3], k, em, MAT[mat]); }
+    }
+  };
+  const box = (cx, cy, cz, sx, sy, sz, col, { mat = 'paint', em = 0 } = {}) => {
+    const k = hex(col);
+    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) { const N = [0, 0, 0]; N[ax] = s; const P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const q = [0, 0, 0]; q[ax] = s; q[(ax + 1) % 3] = a; q[(ax + 2) % 3] = b; return [cx + q[0] * sx / 2, cy + q[1] * sy / 2, cz + q[2] * sz / 2]; }); face(P, [N, N, N, N], [0, 1, 2, 0, 2, 3], k, em, MAT[mat]); }
+  };
+  const ball = (x, y, z, r, col, o = {}) => loft([[z - r, y, r * .05, r * .05], [z - r * .8, y, r * .6, r * .6], [z, y, r, r], [z + r * .8, y, r * .6, r * .6], [z + r, y, r * .05, r * .05]], col, { n: 10, sub: 2, x, ...o });
+  // 포탑, 제트 노즐, 미사일처럼 반복되는 부품
+  const turret = (x, y, z, r, up = 1) => { loft([[y, 0, r, r], [y + up * r * .45, 0, r * .9, r * .9], [y + up * r * .8, 0, r * .45, r * .45], [y + up * r * .86, 0, .05, .05]], '#3a4048', { mat: 'dark', axis: 'y', x, z, n: 14, sub: 3 }); for (const s of [-.3, .3]) loft([[z - r * 2.3, y + up * r * .45, r * .1, r * .1], [z - r * .4, y + up * r * .4, r * .14, r * .14]], '#16181c', { mat: 'metal', x: x + s * r, n: 8 }); };
+  const jet = (x, y, z, r, col = '#ff8a3a') => { loft([[z, y, r, r], [z + r * 1.1, y, r * .95, r * .95], [z + r * 2, y, r * .7, r * .7]], '#55565a', { mat: 'metal', x, n: 16, sub: 2 }); loft([[z + r * 1.9, y, r * .6, r * .6], [z + r * 2.04, y, r * .55, r * .55]], col, { em: 1, x, n: 14 }); };
+  const rocket = (x, y, z, s, head = '#d8432f') => { loft([[z - 1.1 * s, y, .01, .01], [z - .9 * s, y, .075 * s, .075 * s], [z - .7 * s, y, .1 * s, .1 * s]], head, { x, n: 10, sub: 2 }); loft([[z - .7 * s, y, .1 * s, .1 * s], [z + .9 * s, y, .1 * s, .1 * s]], '#dcdcd6', { x, n: 10 }); box(x, y, z + .7 * s, .5 * s, .03, .3 * s, '#8a8f94'); box(x, y, z + .7 * s, .03, .5 * s, .3 * s, '#8a8f94'); };
+  fn({ loft, wing, box, ball, turret, jet, rocket });
+  return vao(new Float32Array(v), [3, 3, 4, 2]);
+}
+const mesh = {};
+function buildMeshes() {
+  const W = '#e6e4dc', B = '#1b447f', O = '#f0581e', G = '#8f979f';
+  mesh.player = build(({ loft, wing, box, ball, jet, rocket }) => {
+    loft([[-4.15, -.1, .02, .02], [-3.7, -.08, .13, .12], [-2.8, -.02, .31, .28], [-1.7, .05, .47, .44], [-.4, .08, .56, .48], [1.2, .05, .6, .42], [2.5, .02, .48, .3], [3.1, 0, .22, .14]], W, { n: 26, sq: 2.25 });
+    loft([[-3.72, -.08, .137, .127], [-3.3, -.055, .235, .212]], '#2a2d33', { mat: 'matte', n: 26 });
+    loft([[-4.95, -.1, .012, .012], [-4.1, -.1, .03, .03]], G, { mat: 'metal', n: 8 });
+    loft([[-2.5, .2, .02, .02], [-2.05, .33, .19, .18], [-1.35, .44, .28, .31], [-.6, .46, .27, .28], [.3, .36, .1, .1]], '#5d6f86', { mat: 'glass', n: 20 });
+    loft([[-1.44, .44, .292, .325], [-1.34, .44, .298, .33]], '#30343a', { mat: 'dark', n: 20 });
+    loft([[-.2, .36, .14, .18], [.9, .36, .25, .2], [2.4, .24, .18, .12], [3, .14, .05, .05]], B, { n: 16 });
+    for (const s of [-1, 1]) {
+      loft([[-1.25, -.13, .31, .31], [0, -.13, .35, .34], [1.6, -.08, .4, .37], [2.5, 0, .41, .39]], W, { x: s * .72, sq: 4, n: 24 });
+      loft([[-1.262, -.13, .26, .26], [-1.255, -.13, .26, .26]], '#08090b', { mat: 'matte', x: s * .72, sq: 4, n: 24 });
+      loft([[-1.3, -.13, .325, .325], [-1.1, -.13, .33, .33]], O, { x: s * .72, sq: 4, n: 24, hard: true });
+      jet(s * .68, 0, 2.45, .41, '#ffa050');
+      loft([[-.25, -.1, .02, .02], [.1, -.1, .075, .075], [2.2, -.1, .075, .075], [2.35, -.1, .03, .03]], G, { mat: 'metal', x: s * 3.42, n: 10, sub: 2 });
+      rocket(s * 1.75, -.36, .75, 1.05); rocket(s * 2.45, -.38, 1.1, .9); box(s * 1.75, -.18, .8, .07, .24, .8, G); box(s * 2.45, -.2, 1.1, .07, .22, .7, G);
+      ball(s * 3.42, -.1, -.2, .07, s < 0 ? '#ff2b1c' : '#25ff6a', { em: 1 });
+      box(s * .42, -.02, -2.2, .05, .06, .5, '#15171a', { mat: 'matte' });
+    }
+    wing([[.3, .12, -2.35], [1.02, .07, -.55], [1.02, .07, .9], [.3, .12, .9]], .12, W);
+    wing([[.85, .03, -.75], [3.4, -.1, 1.3], [3.4, -.1, 2.0], [.85, .03, 2.05]], .22, B, { bands: [[.66, .78, O], [.78, .82, W]] });
+    wing([[.92, .2, 1.25], [1.5, 1.85, 2.65], [1.5, 1.85, 3.2], [.92, .2, 2.9]], .15, W, { up: true, bands: [[.62, .97, O], [.56, .62, B]] });
+    wing([[.95, 0, 2.35], [2.3, -.03, 3.25], [2.3, -.03, 3.65], [.95, 0, 3.4]], .12, B, { bands: [[.8, .97, O]] });
+  });
+  const foe = '#3d444d', foe2 = '#23282f';
+  mesh.scout = build(({ loft, wing, jet, box }) => {
+    loft([[-2.9, 0, .02, .02], [-2, .02, .27, .24], [-.6, .08, .48, .4], [1, .05, .5, .36], [1.9, 0, .36, .32]], '#b3251a', { n: 20 });
+    loft([[-1.7, .22, .02, .02], [-1.1, .36, .2, .2], [-.2, .38, .18, .18], [.5, .3, .05, .05]], '#55493a', { mat: 'glass', n: 14 });
+    wing([[.3, 0, -1.3], [2.6, -.32, 1.25], [2.6, -.32, 1.7], [.3, 0, 1.5]], .2, foe, { bands: [[.72, .97, '#d43a22']] });
+    wing([[.3, .08, -1.9], [1.05, .1, -1.35], [1.05, .1, -1.1], [.3, .08, -1.2]], .08, '#d43a22');
+    wing([[0, .25, .2], [0, 1.45, 1.6], [0, 1.45, 2.05], [0, .25, 1.75]], .14, '#b3251a', { up: true, pair: false, bands: [[.7, .85, '#f2dfb8']] });
+    jet(0, 0, 1.85, .32); for (const s of [-1, 1]) loft([[-1.5, -.12, .05, .05], [.5, -.12, .07, .07]], foe2, { mat: 'metal', x: s * .95, n: 8 });
+  });
+  mesh.weaver = build(({ loft, wing, jet }) => {
+    loft([[-2.7, 0, .03, .03], [-1.9, .02, .28, .22], [-.5, .06, .6, .4], [1, .03, .5, .34], [1.7, 0, .34, .28]], foe, { n: 20 });
+    loft([[-1.8, .2, .02, .02], [-1.1, .37, .22, .2], [-.1, .36, .15, .15], [.4, .3, .03, .03]], '#7c3fd0', { mat: 'glass', n: 14 });
+    wing([[.4, .02, .1], [2.75, .42, -1.55], [2.75, .42, -1.05], [.4, .02, 1.6]], .2, '#6a34b8', { bands: [[.8, .97, '#e9c8ff']] });
+    wing([[.3, .15, .9], [1.05, 1.25, 1.95], [1.05, 1.25, 2.3], [.3, .15, 1.8]], .12, '#6a34b8', { up: true });
+    for (const s of [-1, 1]) jet(s * .34, 0, 1.45, .25, '#b06bff');
+  });
+  mesh.fighter = build(({ loft, wing, jet, rocket, box }) => {
+    loft([[-3.7, -.05, .02, .02], [-2.9, 0, .25, .22], [-1.4, .08, .47, .42], [.5, .05, .62, .42], [2, 0, .6, .36]], foe, { n: 22, sq: 2.4 });
+    loft([[-2.3, .2, .02, .02], [-1.7, .36, .21, .2], [-.8, .42, .2, .2], [.1, .32, .05, .05]], '#b07a24', { mat: 'glass', n: 16 });
+    for (const s of [-1, 1]) { loft([[-.9, -.12, .27, .28], [1, -.1, .32, .32], [1.95, 0, .33, .33]], foe2, { x: s * .62, sq: 4 }); jet(s * .5, 0, 1.9, .32); rocket(s * 1.7, -.3, .5, 1); rocket(s * 2.95, -.12, .6, .9, '#f0b020'); }
+    wing([[.7, 0, -1], [2.9, -.12, .8], [2.9, -.12, 1.5], [.7, 0, 1.6]], .2, foe, { bands: [[.55, .7, '#e0a21c']] });
+    wing([[.75, .2, .9], [1.25, 1.6, 2], [1.25, 1.6, 2.45], [.75, .2, 2.2]], .13, foe2, { up: true, bands: [[.6, .97, '#e0a21c']] });
+    wing([[.8, 0, 1.7], [1.9, 0, 2.5], [1.9, 0, 2.8], [.8, 0, 2.6]], .1, foe2);
+  });
+  mesh.diver = build(({ loft, wing, jet, box }) => {
+    loft([[-3.3, 0, .02, .02], [-3, 0, .2, .2], [-2.3, 0, .36, .36], [1.2, 0, .44, .44], [1.9, 0, .34, .34]], '#d9860f', { n: 20 });
+    loft([[-3.32, 0, .03, .03], [-3.02, 0, .215, .215], [-2.55, 0, .345, .345]], '#ff3a18', { em: 1, n: 16 });
+    for (const z of [-1.6, -.9, -.2]) loft([[z, 0, .445, .445], [z + .3, 0, .45, .45]], '#1c1c1e', { n: 20, hard: true });
+    wing([[.35, 0, -.1], [1.9, 0, 1.5], [1.9, 0, 2], [.35, 0, 1.6]], .15, '#33363b'); wing([[0, .35, .2], [0, 1.7, 1.6], [0, 1.7, 2.05], [0, .35, 1.6]], .15, '#33363b', { up: true, pair: false }); wing([[0, -.35, .2], [0, -1.5, 1.6], [0, -1.5, 2.05], [0, -.35, 1.6]], .15, '#33363b', { up: true, pair: false });
+    jet(0, 0, 1.85, .34);
+  });
+  mesh.bomber = build(({ loft, wing, box, ball, turret }) => {
+    loft([[-5.1, .05, .1, .1], [-4.7, .05, .62, .6], [-3.5, .05, 1.05, 1.02], [1, .1, 1.1, 1.05], [3.6, .4, .62, .62], [5.5, .65, .15, .2]], '#5f6b45', { n: 28 });
+    loft([[-5.16, 0, .1, .1], [-4.9, .02, .44, .42], [-4.35, .06, .86, .83]], '#6d7f86', { mat: 'glass', n: 20 });
+    for (const a of [-.45, 0, .45]) box(a * 1.25, .1, -4.72, .04, 1.1, .5, '#2b2f26', { mat: 'dark' });
+    loft([[-4, .7, .1, .1], [-3.5, .98, .5, .4], [-2.6, .98, .42, .34], [-2, .9, .08, .08]], '#6d7f86', { mat: 'glass', n: 16 });
+    wing([[.8, .25, -2], [7.3, .75, -.55], [7.3, .75, .6], [.8, .25, 1.6]], .55, '#556040', { bands: [[.78, .84, '#e8dfc4'], [.84, .97, '#b3251a']] });
+    wing([[.2, .65, 3.8], [2.9, .75, 4.5], [2.9, .75, 5.3], [.2, .65, 5.3]], .22, '#556040'); wing([[0, .8, 3.3], [0, 3, 4.6], [0, 3, 5.4], [0, .8, 5.3]], .24, '#5f6b45', { up: true, pair: false, bands: [[.6, .8, '#b3251a']] });
+    for (const x of [-4.5, -2.5, 2.5, 4.5]) {
+      loft([[-3, .32, .1, .1], [-2.75, .32, .38, .38], [-2.2, .32, .5, .5], [-.6, .36, .42, .42], [.8, .42, .1, .1]], '#4a5238', { x, n: 18 }); loft([[-3.25, .32, .03, .03], [-2.9, .32, .15, .15]], '#c8c8c0', { mat: 'metal', x, n: 10 });
+      for (const [sx, sy] of [[1.9, .09], [.09, 1.9]]) box(x, .32, -2.98, sx, sy, .05, '#1a1b1c', { mat: 'dark' });
+    }
+    turret(0, 1.05, .2, .55); turret(0, -.85, .8, .5, -1); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) box(s * 1.08, .35, -1.8 + i * .7, .05, .22, .3, '#ffd98a', { em: .7 });
+  });
+  mesh.boat = build(({ loft, box, turret }) => {
+    loft([[-5.4, .9, .03, .25], [-4, .55, .7, .62], [-1.5, .4, 1.2, .8], [3, .4, 1.25, .8], [4, .45, 1.1, .7]], '#56636f', { n: 24, sq: 3 });
+    loft([[-4.6, .25, .35, .45], [-1.5, .05, 1.23, .6], [3.9, .05, 1.26, .6]], '#7c241b', { n: 24, sq: 3 });
+    box(0, 1.55, .9, 1.5, .9, 2.4, '#7d8a95'); box(0, 2.25, .6, 1.2, .6, 1.3, '#8c99a3'); box(0, 2.3, -.07, 1.05, .25, .06, '#ffe0a0', { em: .6 });
+    loft([[2.5, 0, .1, .1], [4.4, 0, .05, .05]], '#33383d', { axis: 'y', z: .9, n: 8 }); box(0, 3.5, .9, 1.1, .3, .08, '#33383d', { mat: 'dark' }); box(0, 4.1, .9, .6, .05, .05, '#33383d');
+    loft([[1.8, 0, .28, .36], [2.7, 0, .25, .32]], '#3a3f45', { axis: 'y', z: 2.3, n: 12 }); turret(0, 1.15, -2.3, .72); turret(0, 1.15, 3.2, .5);
+  });
+  mesh.boss0 = build(({ loft, wing, box, ball, turret, jet }) => { // 거대 폭격기
+    const A = '#596470', C = '#3a434d', R = '#c23a20';
+    loft([[-14.5, -.2, .15, .1], [-13.5, -.15, 1, .8], [-11, 0, 2.2, 1.9], [-5, .15, 2.9, 2.5], [3, .2, 2.9, 2.4], [9, .8, 1.7, 1.5], [14, 1.6, .3, .4]], A, { n: 40, sub: 7, sq: 2.3 });
+    loft([[-12.9, .55, .1, .1], [-12, 1.2, 1.1, .8], [-10.4, 1.75, 1.35, 1], [-8.4, 2.2, .8, .55], [-7.4, 2.25, .1, .1]], '#c9852c', { mat: 'glass', n: 24 });
+    for (const x of [-.55, .55]) box(x, 1.85, -10.7, .1, 1.7, 2.6, C, { mat: 'dark' });
+    wing([[2.2, .5, -7], [20, 1.9, .6], [20, 1.9, 3.2], [2.2, .5, 5]], 1.5, A, { bands: [[.76, .8, '#e8e2d2'], [.8, .94, R]] });
+    wing([[.8, 1.6, 8.6], [7.5, 2, 11.4], [7.5, 2, 13.6], [.8, 1.6, 13.3]], .55, C); wing([[5.6, 1.8, 10], [7.4, 6.8, 13], [7.4, 6.8, 14.8], [5.6, 1.8, 13.6]], .5, A, { up: true, bands: [[.55, .8, R]] });
+    for (const x of [-13.5, -8, 8, 13.5]) { const y = .75 + Math.abs(x) * .03; loft([[-7.4, y, 1.05, 1.05], [-6.6, y, 1.3, 1.3], [-3, y, 1.35, 1.35], [1.6, y + .1, .95, .95]], C, { x, n: 26 }); loft([[-7.46, y, .9, .9], [-7.4, y, .9, .9]], '#ff7a2a', { em: .8, x, n: 20 }); loft([[-7.7, y, .05, .05], [-7.3, y, .4, .4]], '#b9bcc0', { mat: 'metal', x, n: 14 }); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI; box(x + Math.cos(a) * .5, y + Math.sin(a) * .5, -7.5, .1 + Math.abs(Math.cos(a)) * .8, .1 + Math.abs(Math.sin(a)) * .8, .05, '#15171a', { mat: 'dark' }); } jet(x, y + .1, 1.4, .9); }
+    for (const s of [-1, 1]) { for (let i = 0; i < 13; i++) box(s * 2.88, .75, -6.4 + i * .95, .12, .3, .5, '#ffd98a', { em: .8 }); loft([[-4.5, -1.9, .1, .1], [-3.5, -1.9, .55, .5], [3, -1.9, .55, .5], [4.5, -1.9, .1, .1]], C, { x: s * 1.5, n: 16 }); turret(s * 4.8, 1.35, -1.5, 1); turret(s * 4.8, .1, -1, .9, -1); ball(s * 20, 1.9, 1.5, .28, s < 0 ? '#ff2b1c' : '#25ff6a', { em: 1 }); }
+    turret(0, 2.5, -3.4, 1.25); turret(0, 2.4, 3.4, 1.1); turret(0, -2, -7.2, 1.2, -1); for (const x of [-.6, .6]) loft([[-16, -1.1, .13, .13], [-12, -1, .22, .22]], '#15171a', { mat: 'metal', x, n: 10 });
+  });
+  mesh.boss1 = build(({ loft, wing, box, ball, turret }) => { // 무장 비행선
+    const H = '#8e2f22', T = '#d6b277', C = '#332c31';
+    loft([[-17.5, 2, .1, .1], [-16.5, 2, 1.9, 1.9], [-13, 2, 4.2, 4.2], [-6, 2, 5.9, 5.9], [3, 2, 5.8, 5.8], [11, 2, 3.6, 3.6], [17, 2, .5, .5]], H, { n: 44, sub: 8, mat: 'gloss' });
+    for (const [z, r] of [[-12.6, 4.36], [-7, 5.78], [-1, 6], [4.6, 5.55], [9.6, 4.1]]) loft([[z - .16, 2, r + .05, r + .05], [z + .16, 2, r + .05, r + .05]], T, { n: 44, mat: 'metal' });
+    for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU; for (let z = -11; z < 9; z += 2) { const r = z < -6 ? 4.9 + (z + 11) * .2 : z < 3 ? 6 : 6 - (z - 3) * .24; box(Math.cos(a) * r, 2 + Math.sin(a) * r, z, .16, .16, 2, T, { mat: 'metal' }); } }
+    loft([[-17.9, 2, .1, .1], [-17.3, 2, .8, .8], [-16.6, 2, 1.7, 1.7]], T, { n: 24, mat: 'metal' });
+    loft([[-9.4, -4.7, .2, .2], [-8.4, -4.9, 1.5, 1.1], [-5, -5, 1.9, 1.35], [4, -4.9, 1.8, 1.2], [6.5, -4.4, .5, .4]], C, { n: 26, sq: 3 }); box(0, -3.8, -1, 1.2, 1.2, 9, C);
+    loft([[-9.3, -4.55, .3, .2], [-8.5, -4.6, 1.42, .7], [-7.2, -4.6, 1.75, .8]], '#ffca70', { em: .75, n: 22, sq: 3 }); for (const s of [-1, 1]) for (let i = 0; i < 9; i++) box(s * 1.83, -4.6, -6.4 + i * 1.05, .1, .45, .55, '#ffd98a', { em: .9 });
+    wing([[3.2, 2, 8.6], [9, 2, 13.5], [9, 2, 17.6], [1, 2, 16.4]], .7, C, { bands: [[.6, .78, T]] }); wing([[0, 5.2, 8.6], [0, 10.4, 13.5], [0, 10.4, 17.6], [0, 3, 16.4]], .7, C, { up: true, pair: false, bands: [[.6, .78, T]] }); wing([[0, -1.2, 8.6], [0, -5.6, 13.5], [0, -5.6, 17.6], [0, 1, 16.4]], .7, C, { up: true, pair: false });
+    for (const s of [-1, 1]) { wing([[4.6, -1.2, -2], [9.6, -2, -1.4], [9.6, -2, 1.2], [4.6, -1.2, 1.8]], .45, C); const x = s * 9.8; loft([[-4.2, -2, 1, 1], [-3.4, -2, 1.45, 1.45], [1, -2, 1.45, 1.45], [4, -2, .5, .5]], H, { x, n: 24, mat: 'gloss' }); loft([[-4.26, -2, .85, .85], [-4.18, -2, .85, .85]], '#ff7a2a', { em: .8, x, n: 20 }); for (const [a, b] of [[3.4, .2], [.2, 3.4]]) box(x, -2, -4.4, a, b, .08, '#15171a', { mat: 'dark' }); turret(s * 4.2, 5.9, -3, .9); turret(s * 1.2, -5.9, -5, .8, -1); }
+    turret(0, 7.8, -4, 1.3); turret(0, 7.6, 2.6, 1.2); ball(0, 2, -17.9, .25, '#ff3a1c', { em: 1 });
+  });
+  mesh.boss2 = build(({ loft, box, ball, turret }) => { // 비행 요새
+    const A = '#4a5266', D = '#262b38';
+    loft([[-3, 0, 1.6, 1.6], [-2.5, 0, 4.5, 4.5], [-1.2, 0, 9.8, 9.8], [-.1, 0, 12.7, 12.7], [.35, 0, 12.9, 12.9], [.8, 0, 12.5, 12.5], [1.7, 0, 8.4, 8.4], [2.4, 0, 5.8, 5.8]], A, { axis: 'y', n: 56, sub: 4 });
+    loft([[.14, 0, 13, 13], [.5, 0, 13, 13]], '#ff5a24', { axis: 'y', n: 56, em: .85 });
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; box(Math.cos(a) * 12.9, .32, Math.sin(a) * 12.9, .5, .9, .5, D, { mat: 'dark' }); }
+    loft([[2.3, 0, 5.4, 5.4], [3, 0, 5.1, 5.1], [3.3, 0, 4.4, 4.4], [4.6, 0, 3.5, 3.5], [5.6, 0, 2, 2], [6.1, 0, .3, .3]], '#7c869c', { axis: 'y', n: 36 }); loft([[2.55, 0, 5.38, 5.38], [2.85, 0, 5.28, 5.28]], '#ffd27a', { axis: 'y', n: 36, em: .9 }); loft([[3.75, 0, 4.22, 4.22], [4.2, 0, 3.93, 3.93]], '#87a3b8', { axis: 'y', n: 36, mat: 'glass' });
+    loft([[6, 0, .22, .22], [9, 0, .05, .05]], D, { axis: 'y', n: 8 }); ball(0, 9, 0, .2, '#ff3a1c', { em: 1 });
+    loft([[-5, 0, .7, .7], [-4.4, 0, 1.7, 1.7], [-2.7, 0, 2.5, 2.5]], D, { axis: 'y', n: 28, mat: 'metal' }); loft([[-5.1, 0, .6, .6], [-5, 0, .6, .6]], '#ff5a24', { axis: 'y', n: 20, em: 1 });
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, c = Math.cos(a), s = Math.sin(a); i % 2 ? turret(c * 9, 1.4, s * 9, 1.15) : (loft([[1.2, 0, 1.3, 1.3], [2.5, 0, 1, 1], [3, 0, .5, .5]], '#a8321c', { axis: 'y', x: c * 9.2, z: s * 9.2, n: 18 }), ball(c * 9.2, 3, s * 9.2, .3, '#ffb060', { em: 1 })); loft([[-2.2, 0, .5, .5], [-1.2, 0, 1.1, 1.1]], D, { axis: 'y', x: c * 7, z: s * 7, n: 16, mat: 'metal' }); loft([[-2.3, 0, .42, .42], [-2.2, 0, .42, .42]], '#ff8a3a', { axis: 'y', x: c * 7, z: s * 7, n: 14, em: 1 }); }
+  });
+  mesh.item = build(({ loft }) => {
+    loft([[-.55, 0, .25, .25], [-.4, 0, .85, .85], [.4, 0, .85, .85], [.55, 0, .25, .25]], '#ffffff', { em: .12, n: 24, sub: 3, mat: 'matte' });
+    for (const r of [1.25]) loft([[-.22, 0, r, r], [-.22, 0, r + .24, r + .24], [.22, 0, r + .24, r + .24], [.22, 0, r, r], [-.22, 0, r, r]], '#ffffff', { mat: 'paint', n: 32, hard: true, cap: false });
+  });
+  mesh.missile = build(({ rocket }) => rocket(0, 0, 0, 1.3));
+  mesh.chunk = build(({ loft }) => loft([[-.5, 0, .1, .2], [.1, 0, .5, .12], [.6, .1, .15, .05]], '#ffffff', { n: 5, hard: true, mat: 'metal' }));
+  // 숲과 바위
+  mesh.tree0 = build(({ loft }) => { loft([[0, 0, .1, .1], [.5, 0, .08, .08]], '#4a3826', { axis: 'y', n: 4 }); loft([[.3, 0, .35, .35], [.75, 0, .62, .6], [1.25, 0, .45, .48], [1.6, 0, .08, .08]], '#456b26', { axis: 'y', n: 8, sub: 1, jit: .13, mat: 'matte' }); });
+  mesh.tree1 = build(({ loft }) => { loft([[-.3, 0, .8, .7], [.25, 0, .62, .7], [.5, 0, .3, .2]], '#a5603a', { axis: 'y', n: 6, hard: true }); });
+  mesh.tree2 = build(({ loft }) => { for (const [y, r, h] of [[.25, .5, .85], [.75, .38, .75], [1.2, .25, .7]]) loft([[y, 0, r, r], [y + h, 0, .02, .02]], '#1f3d33', { axis: 'y', n: 7, hard: true, jit: .1 }); });
+}
+
+/* ================= 렌더 대상 ================= */
+let land, screenTri, fxVao, fxBuf, treeBuf, shadowFbo, shadowTex, rt = null, quality = 1, HDR;
+const SHADOW_SIZE = 2048, FX_MAX = 3000, fx = new Float32Array(FX_MAX * 12), TREES = 2600, trees = new Float32Array(TREES * 4);
+let fxN = 0, treeGrow = 0, treeKind = 0;
+function buildStatic() {
+  HDR = gl.getExtension('EXT_color_buffer_float') ? [gl.R11F_G11F_B10F, gl.RGB, gl.FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
+  // 가까운 통로 쪽은 촘촘하고 바깥으로 갈수록 성긴 격자
+  const v = [], ix = [], nx = 151, nz = 161;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const t = i / (nx - 1) * 2 - 1; v.push(Math.sign(t) * (Math.abs(t) * 130 + Math.abs(t) ** 3.2 * 190), 32 - j * 3.2); }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; ix.push(a, a + 1, a + nx, a + 1, a + nx + 1, a + nx); }
+  land = vao(new Float32Array(v), [2], new Uint32Array(ix));
+  screenTri = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), [2]);
+  fxVao = gl.createVertexArray(); gl.bindVertexArray(fxVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  fxBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferData(gl.ARRAY_BUFFER, fx.byteLength, gl.DYNAMIC_DRAW);
+  [[3, 0], [3, 12], [2, 24], [4, 32]].forEach(([n, off], i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, 48, off); gl.vertexAttribDivisor(i + 1, 1); });
+  treeBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, treeBuf); gl.bufferData(gl.ARRAY_BUFFER, trees.byteLength, gl.DYNAMIC_DRAW);
+  for (const k of [0, 1, 2]) { gl.bindVertexArray(mesh['tree' + k].a); gl.bindBuffer(gl.ARRAY_BUFFER, treeBuf); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(4, 1); }
+  gl.bindVertexArray(null);
+  shadowTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, shadowTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+  for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+  shadowFbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+  gl.drawBuffers([gl.NONE]);
+}
+function colorTarget(w, h) {
+  w = Math.max(1, w | 0); h = Math.max(1, h | 0);
+  const t = gl.createTexture(), f = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, HDR[0], w, h, 0, HDR[1], HDR[2], null);
+  for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { t, f, w, h };
+}
+let vw = 1, vh = 1;
+function resize() {
+  vw = Math.max(1, innerWidth); vh = Math.max(1, innerHeight);
+  const md = Math.min(devicePixelRatio || 1, 2);
+  marks.width = vw * md; marks.height = vh * md; g2.setTransform(md, 0, 0, md, 0, 0);
+  // 내장 그래픽에서도 매끄럽도록 그리는 픽셀 수를 약 125만으로 제한한다
+  const d = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(1.25e6 / (vw * vh))) * quality, w = Math.max(2, Math.round(vw * d)), h = Math.max(2, Math.round(vh * d));
+  view.width = w; view.height = h;
+  if (rt) { for (const c of rt.all) { gl.deleteTexture(c.t); gl.deleteFramebuffer(c.f); } gl.deleteFramebuffer(rt.ms); gl.deleteRenderbuffer(rt.c); gl.deleteRenderbuffer(rt.d); }
+  rt = { w, h, scene: colorTarget(w, h), a: colorTarget(w / 4, h / 4), b: colorTarget(w / 4, h / 4), c1: colorTarget(w / 16, h / 16), c2: colorTarget(w / 16, h / 16), ray: colorTarget(w / 6, h / 6), ms: gl.createFramebuffer(), c: gl.createRenderbuffer(), d: gl.createRenderbuffer() };
+  rt.all = [rt.scene, rt.a, rt.b, rt.c1, rt.c2, rt.ray];
+  const s = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rt.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, HDR[0], w, h);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rt.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, gl.DEPTH_COMPONENT24, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, rt.ms);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rt.c);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rt.d);
+}
+
+/* ================= 스테이지 테마 ================= */
+const theme = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v[0] === '#' ? hex(v) : v]));
+const THEMES = [
+  theme({ name: '에메랄드 군도', zen: '#1f62b4', hor: '#a8cde4', light: [3.1, 2.75, 2.2], ground: '#3d6a70', deep: '#06405f', shal: '#1fa79d', l0: '#d9c08a', l1: '#4d6e33', l2: '#7d776c', h: [-2.6, 105, 0, 0], th: .45, snow: 0, stars: 0, sun: [-.34, .27, -.9], cloud: [1, 1, 1], ray: .5 }),
+  theme({ name: '노을 협곡', zen: '#3b4a8c', hor: '#e8a578', light: [3, 2.05, 1.3], ground: '#8a5238', deep: '#5b3a3a', shal: '#a86a4c', l0: '#ad7a58', l1: '#a06c48', l2: '#a4553a', h: [.3, 76, .15, 1], th: .12, snow: 0, stars: 0, sun: [.24, .12, -.96], cloud: [1, .9, .86], ray: .9 }),
+  theme({ name: '한밤의 설산', zen: '#0b1638', hor: '#35588f', light: [.72, .95, 1.5], ground: '#1d2c48', deep: '#051426', shal: '#135070', l0: '#4f5a66', l1: '#33483f', l2: '#5d6672', h: [-2.8, 118, .8, 0], th: .42, snow: 1, stars: 1, sun: [.3, .34, -.88], cloud: [.75, .85, 1], ray: .3 })
+];
+const cur = structuredClone(THEMES[0]), edge = () => mode === 'menu' ? 286 : 30;
+function blendTheme(dt, snap) {
+  const t = THEMES[(stage - 1) % THEMES.length], k = snap ? 1 : ease(1.3, dt); let moved = 0;
+  for (const key in t) {
+    if (Array.isArray(t[key])) t[key].forEach((v, i) => { const d = v - cur[key][i]; if (key === 'h') moved = Math.max(moved, Math.abs(d)); cur[key][i] += Math.abs(d) < 1e-3 ? d : d * k; });
+    else if (typeof t[key] === 'number') { const d = t[key] - cur[key]; cur[key] += Math.abs(d) < 1e-4 ? d : d * k; }
+  }
+  updateTrees(dt, snap || moved > .02);
+}
+// 나무는 앞쪽에서 생겨 뒤로 흘러간다. 지형이 바뀌는 동안에는 높이를 다시 맞춘다
+function plantTree(i, wz) {
+  const o = i * 4; trees[o + 3] = 0; trees[o + 2] = wz; const kind = (stage - 1) % 3;
+  for (let k = 0; k < 5; k++) {
+    const x = (Math.random() < .5 ? -1 : 1) * (8 + Math.random() ** 1.6 * 130), y = landHeight(x, wz);
+    if (kind !== 1 && vnoise(x * .05 + 70, wz * .05) < .42) continue;
+    const slope = Math.hypot(landHeight(x + 1.5, wz) - y, landHeight(x, wz + 1.5) - y) / 1.5;
+    if (kind === 1 ? y < .2 || slope > .5 || Math.random() < .6 : y < 2.6 || y > (kind ? 44 : 32) || slope > .85) continue;
+    trees[o] = x; trees[o + 1] = y - .15; trees[o + 3] = kind === 1 ? rand(.5, 2.2) : kind ? rand(1.3, 2.7) : rand(1, 2.1); return;
+  }
+}
+function updateTrees(dt, morph) {
+  const kind = (stage - 1) % 3; let all = false;
+  if (kind !== treeKind) { treeKind = kind; treeGrow = 0; all = true; }
+  if (!trees[2]) all = true;
+  treeGrow = morph && dt ? Math.max(0, treeGrow - dt * 2) : Math.min(1, treeGrow + dt * .8); if (!dt) treeGrow = 1;
+  for (let i = 0; i < TREES; i++) { const o = i * 4; if (all || (morph && treeGrow < .01)) plantTree(i, -scroll + edge() - (i + .5) / TREES * 470); else if (trees[o + 2] + scroll > edge()) plantTree(i, trees[o + 2] - 470); }
+}
+
+/* ================= 소리 ================= */
+let audio = null, out, noiseBuf, muted = store.get('sky-mute') === '1', beat = 0, beatT = 0;
+function initAudio() {
+  if (!audio) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    audio = new AC(); out = audio.createGain(); out.gain.value = muted ? 0 : 1;
+    out.connect(audio.createDynamicsCompressor()).connect(audio.destination);
+    noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (audio.state === 'suspended') audio.resume();
+}
+function envelope(t, vol, dur) { const v = audio.createGain(); v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0001, t + dur); v.connect(out); return v; }
+function tone(f1, f2, dur, vol, type = 'square', delay = 0, at = 0) {
+  if (!audio || muted) return;
+  const t = at || audio.currentTime + delay, o = audio.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  o.connect(envelope(t, vol, dur)); o.start(t); o.stop(t + dur);
+}
+function hiss(dur, vol, f1, f2, type = 'lowpass', at = 0) {
+  if (!audio || muted) return;
+  const t = at || audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter(); s.buffer = noiseBuf; s.loop = true;
+  f.type = type; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  s.connect(f).connect(envelope(t, vol, dur)); s.start(t, Math.random() * .5); s.stop(t + dur);
+}
+const chord = (ns, gap, dur, vol) => ns.forEach((f, i) => tone(f, f, dur, vol, 'triangle', i * gap));
+const sfx = {
+  shoot: () => { tone(950, 240, .07, .03); hiss(.05, .05, 3000, 900, 'bandpass'); },
+  hit: () => tone(1500, 900, .03, .02), kill: () => hiss(.45, .3, 1500, 60), big: () => { hiss(1.4, .6, 900, 40); tone(90, 30, 1, .3, 'sine'); },
+  hurt: () => { tone(220, 50, .35, .14, 'sawtooth'); hiss(.3, .25, 700, 60); }, item: () => chord([523, 659, 784], .06, .12, .08),
+  missile: () => hiss(.6, .2, 500, 3500, 'bandpass'), roll: () => hiss(.45, .22, 600, 2600, 'bandpass'),
+  warn: () => [0, .35, .7].forEach(d => tone(300, 420, .28, .07, 'sawtooth', d)), clear: () => chord([523, 659, 784, 1047], .12, .25, .1)
+};
+/* 배경음악: 반음으로 부딪히는 저음 반복구, 심장 박동, 초침, 떨리는 현악을 겹쳐 긴장감을 만든다.
+   보스전에는 빨라지며 큰북과 금관이 더해지고, 체력이 1이면 경고음이 깔린다. */
+let bus = null, lastBoss = false;
+function voice(t, freq, dur, vol, { type = 'sawtooth', attack = .005, cut = 1200, cutEnd = cut, trem = 0, detune = 7, glide = 1 } = {}) {
+  const f = audio.createBiquadFilter(), v = audio.createGain(); f.type = 'lowpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(cut, t); f.frequency.exponentialRampToValueAtTime(cutEnd, t + dur);
+  v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(vol, t + attack); v.gain.setValueAtTime(vol, t + Math.max(attack, dur * .55)); v.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  f.connect(v);
+  if (trem) { const g = audio.createGain(), l = audio.createOscillator(), d = audio.createGain(); g.gain.value = .6; d.gain.value = .4; l.frequency.value = trem; l.connect(d).connect(g.gain); v.connect(g).connect(bus); l.start(t); l.stop(t + dur); } else v.connect(bus);
+  for (const c of detune ? [-detune, detune] : [0]) { const o = audio.createOscillator(); o.type = type; o.detune.value = c; o.frequency.setValueAtTime(freq, t); if (glide !== 1) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur); o.connect(f); o.start(t); o.stop(t + dur + .02); }
+}
+function noiseHit(t, dur, vol, type, f1, f2 = f1, rise = false) {
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = type;
+  f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  v.gain.setValueAtTime(rise ? .0001 : vol, t); v.gain.exponentialRampToValueAtTime(rise ? vol : .0001, t + dur);
+  s.connect(f).connect(v).connect(bus); s.start(t, Math.random() * .5); s.stop(t + dur);
+}
+function musicStep(t, n, len, fierce, danger) {
+  const s = n % 16, bar = Math.floor(n / 16) % 8, hz = k => 73.42 * 2 ** (k / 12); // 기준음 레
+  const root = [0, 0, 1, 0, 0, 3, 1, -1][bar], riff = fierce ? [0, 0, 12, 0, 1, 0, 12, 1, 0, 0, 13, 0, 6, 3, 1, -1] : [0, 0, 12, 0, 1, 0, 12, 0, 0, 0, 12, 0, 3, 1, 0, -1];
+  const drum = (v, f = 105) => { voice(t, f, .3, v, { type: 'sine', detune: 0, cut: 900, glide: .36 }); noiseHit(t, .06, v * .3, 'lowpass', 1100, 200); };
+  // 짧게 끊는 저음 현악
+  voice(t, hz(root + riff[s]), len * 1.15, s % 4 ? .085 : .14, { cut: fierce ? 1900 : 1000 + bar * 90, cutEnd: 260 });
+  // 심장 박동, 보스전에는 큰북
+  if (fierce) { if ([0, 3, 6, 8, 11, 14].includes(s)) drum(s % 8 ? .26 : .42, s % 8 ? 130 : 100); if (s === 4 || s === 12) noiseHit(t, .16, .1, 'bandpass', 1800, 700); }
+  else { if (s === 0 || s === 8) drum(.36); if (s === 2 || s === 10) drum(.2, 88); }
+  // 초침
+  if (s % 4 === 0) noiseHit(t, .025, s % 8 ? .05 : .075, 'bandpass', s % 8 ? 3600 : 4800);
+  if (fierce && s % 2) noiseHit(t, .03, .03, 'highpass', 7500);
+  // 떨리는 현악: 반음과 감5도가 섞인 불안한 화음
+  if (s === 0) { const d = len * 16.5; for (const k of bar % 2 ? [24, 25, 30] : [24, 27, 30]) voice(t, hz(root + k), d, .022, { attack: d * .35, cut: 1500, cutEnd: 2600, trem: fierce ? 13 : 9 }); }
+  // 네 마디에 걸쳐 조금씩 올라가는 높은 현
+  if (s === 0 && (bar >= 4 || fierce)) voice(t, hz(36 + bar % 4), len * 16.5, .016, { attack: len * 5, cut: 3600, trem: 7, glide: 1.03 });
+  // 묵직한 금관
+  if (s === 0 && bar % (fierce ? 2 : 4) === 0) for (const k of [-12, -5, 0]) voice(t, hz(root + k), len * 11, .085, { attack: .07, cut: 1500, cutEnd: 180, detune: 14 });
+  // 여덟째 마디 끝에서 차오르는 바람 소리
+  if (s === 0 && bar === 7) noiseHit(t, len * 16, .11, 'bandpass', 350, 5000, true);
+  if (danger && s % 8 === 0) voice(t, hz(36), len * 2.5, .03, { type: 'square', cut: 2200, glide: .94, detune: 0 });
+}
+function music() {
+  if (!audio) return;
+  if (!bus) { // 약한 메아리를 더해 공간감을 만든다
+    bus = audio.createGain(); bus.gain.value = 0; bus.connect(out);
+    const d = audio.createDelay(1), f = audio.createBiquadFilter(), w = audio.createGain(); d.delayTime.value = .31; f.type = 'lowpass'; f.frequency.value = 1700; w.gain.value = .26;
+    bus.connect(d).connect(f).connect(w).connect(d); w.connect(out);
+  }
+  const on = mode === 'play' && !muted; bus.gain.setTargetAtTime(on ? .8 : 0, audio.currentTime, on ? .05 : .15);
+  if (!on) return;
+  const fierce = !!boss || bossWait > 0; if (fierce !== lastBoss) { lastBoss = fierce; beat = 0; }
+  if (beatT < audio.currentTime) beatT = audio.currentTime + .05;
+  while (beatT < audio.currentTime + .15) { const len = 60 / (fierce ? 140 : 116) / 4; musicStep(beatT, beat++, len, fierce, p.hp === 1); beatT += len; }
+}
+
+/* ================= 게임 데이터 ================= */
+const XR = 15, YMIN = 3.2, YMAX = 20, MAX_HP = 5, STAGE_TIME = 45, MAX_MISSILE = 6;
+const TYPES = {
+  scout: { hp: 1, r: [2.5, 1.5, 2.2], score: 100, col: '#d8432f' }, weaver: { hp: 2, r: [2.5, 1.5, 2.2], score: 150, col: '#8a55c9' },
+  fighter: { hp: 5, r: [2.9, 1.6, 2.5], score: 250, col: '#4b5866' }, diver: { hp: 2, r: [1.8, 1.6, 2.4], score: 200, col: '#eda12c' },
+  bomber: { hp: 18, r: [6.6, 2.1, 4.5], score: 800, col: '#6d8050' }, boat: { hp: 5, r: [2, 2.4, 4], score: 300, col: '#4d5a68' }
+};
+const BOSSES = [{ name: '거대 폭격기', r: [17, 3.2, 9] }, { name: '무장 비행선', r: [8.5, 8, 12] }, { name: '비행 요새', r: [12.5, 4.5, 12.5] }];
+const ITEMS = { P: ['#ffc145', '화력 강화'], H: ['#62d374', '체력 회복'], B: ['#ff6b52', '폭탄 추가'], S: ['#62d4ff', '보호막'] };
+
+let trails = [[], []], mode = 'menu', p, shots, bullets, enemies, items, missiles, parts, chunks, wrecks, popups, clouds, boss, lock;
+let stage = 1, stageTime, spawnT, score, combo, comboT, kills, dropN, shake, white, hurtFx, banner, bossWait, clearT, overT, clock = 0, scroll = 0;
+let best = Number(store.get('sky3d-best')) || 0;
+const cam = { x: 0, y: 12, z: 14, tx: 0, ty: 10, tz: -30, roll: 0 };
+
+function makeCloud(z) { const s = Math.random() < .5 ? -1 : 1; return { x: s * rand(28, 190), y: rand(26, 62), z, s: rand(.9, 2.1), puffs: cloudPuffs() }; }
+// 구름 한 덩이 = 밑은 납작하고 위로 솟는 연기 뭉치 여러 개
+function cloudPuffs() { const n = 9, a = []; for (let i = 0; i < n; i++) { const t = i / (n - 1) * 2 - 1, h = 1 - t * t; a.push([t * 13 + rand(-2, 2), rand(0, 5.5) * h, rand(-4, 4), 4.2 + h * rand(2.2, 4.6), Math.random() * .98]); } return a.sort((x, y) => x[2] - y[2]); }
+function reset() {
+  p = { x: 0, y: 10, vx: 0, vy: 0, hp: MAX_HP, level: 1, bombs: 2, missiles: 4, reload: 0, inv: 2, shield: 0, cool: 0, rollT: 0, rollCd: 0, rollDir: 1 };
+  shots = []; bullets = []; enemies = []; items = []; missiles = []; parts = []; chunks = []; wrecks = []; popups = [];
+  clouds = Array.from({ length: 16 }, (_, i) => makeCloud((mode === 'menu' ? 300 : 0) - i * 28));
+  boss = lock = banner = null; score = combo = comboT = kills = dropN = shake = white = hurtFx = bossWait = clearT = overT = 0;
+  startStage(1);
+}
+function startStage(n) { stage = n; stageTime = 0; spawnT = 2; banner = { text: THEMES[(n - 1) % 3].name, sub: `스테이지 ${n}`, t: 2.6 }; }
+
+/* ================= 적 생성 ================= */
+function addEnemy(type, x, y, z, extra) {
+  const d = TYPES[type], hp = Math.ceil(d.hp * (1 + (stage - 1) * .22));
+  enemies.push({ type, x, y, z, x0: x, y0: y, vx: 0, vy: 0, vz: 0, t: 0, hp, max: hp, r: d.r, mesh: type, fire: rand(.4, 1.4), hit: 0, yaw: Math.PI, pitch: 0, roll: 0, ph: 0, ...extra });
+}
+function spawnWave() {
+  const pool = ['scout', 'scout', 'weaver'];
+  if (stage > 1 || stageTime > 9) pool.push('diver', 'boat', 'fighter');
+  if (stage > 1 || stageTime > 20) pool.push('bomber', 'fighter');
+  const type = pick(pool), cx = rand(-9, 9), cy = rand(7, 16);
+  if (type === 'scout') for (let i = -2; i <= 2; i++) addEnemy(type, cx * .6 + i * 4.6, cy + Math.abs(i) * .9, -250 - Math.abs(i) * 9);
+  else if (type === 'weaver') for (let i = 0; i < 6; i++) addEnemy(type, 0, 11, -240 - i * 13, { ph: i * .55 });
+  else if (type === 'fighter') for (const s of stage > 2 ? [-1, 0, 1] : [-1, 1]) addEnemy(type, s * rand(6, 12), rand(7, 17), -250 - Math.abs(s) * 15, { ph: rand(0, TAU) });
+  else if (type === 'diver') for (let i = -1; i <= 1; i++) addEnemy(type, i * 10, 28 + Math.abs(i) * 3, -210 - (i + 1) * 20);
+  else if (type === 'boat') for (let i = 0; i < 2; i++) addEnemy(type, rand(-12, 12), uiGround(), -250 - i * 40);
+  else addEnemy(type, cx, clamp(cy, 9, 16), -250);
+  spawnT = Math.max(.95, rand(2, 2.8) - stage * .15);
+}
+const uiGround = () => (stage - 1) % 3 === 1 ? 1.5 : .1;
+function spawnBoss() {
+  const k = (stage - 1) % 3, hp = 420 + stage * 180;
+  boss = { boss: true, name: BOSSES[k].name, mesh: 'boss' + k, kind: k, x: 0, y: 13, z: -330, vx: 0, vy: 0, vz: 0, r: BOSSES[k].r, hp, max: hp, t: 0, fire: 1.2, hit: 0, pat: k, patT: 6, spin: 0, yaw: Math.PI, pitch: 0, roll: 0 };
+  enemies.push(boss);
+}
+const bulletSpeed = () => 44 + Math.min(stage, 9) * 2.2;
+function fireAt(e, tx, ty, speed = bulletSpeed(), ox = 0, oy = 0) {
+  const x = e.x + ox, y = e.y + oy, z = e.z + (e.boss ? 8 : 2.5), dx = tx - x, dy = ty - y, dz = -z, l = Math.hypot(dx, dy, dz), s = speed + Math.max(0, e.vz) * .5;
+  bullets.push({ x, y, z, vx: dx / l * s, vy: dy / l * s, vz: dz / l * s });
+}
+
+/* ================= 효과 ================= */
+function spark(x, y, z, vx, vy, vz, life, w, col, kind = 0, grow = 0) { if (parts.length < 1300) parts.push({ x, y, z, vx, vy, vz, life, max: life, w, col, kind, grow, sd: Math.random() * .98 }); }
+const FIRE = [[3.5, 2.2, .8], [3.5, 1.2, .3], [3, .6, .15]], SMOKE = [.045, .042, .045], DUST = [.5, .52, .55];
+function explode(x, y, z, s, col) {
+  const q = Math.sqrt(s);
+  for (let i = 0; i < Math.min(34, 8 + s * 5); i++) { const a = norm([rand(-1, 1), rand(-1, 1), rand(-1, 1)]), v = rand(8, 24) * q; spark(x, y, z, a[0] * v, a[1] * v, a[2] * v + 8, rand(.25, .75), rand(.1, .24) * q, pick(FIRE)); }
+  for (let i = 0; i < Math.min(11, 3 + s * 1.6); i++) spark(x + rand(-s, s) * .4, y + rand(-s, s) * .35, z + rand(-s, s) * .3, rand(-3, 3) * q, rand(-1, 4) * q, 12, rand(.55, 1.05) + s * .05, rand(.9, 1.5) * q, FIRE[0], 4, 3.2 * q);
+  for (let i = 0; i < 2 + s; i++) spark(x + rand(-s, s) * .4, y + rand(0, s) * .4, z - 1, rand(-3, 3), rand(1, 5), 14, rand(1, 1.9), rand(1, 1.7) * q, SMOKE, 3, 2.6);
+  spark(x, y, z, 0, 0, 0, .13, s * 4, [3, 2.2, 1.2]); spark(x, y, z, 0, 0, 0, .32, s * .5, [.7, .5, .35], 2, s * 9);
+  if (col) for (let i = 0; i < Math.min(14, 4 + s * 2); i++) chunks.push({ x, y, z, vx: rand(-14, 14), vy: rand(-4, 16), vz: rand(-5, 26), rx: rand(0, 6), ry: rand(0, 6), w: rand(-9, 9), s: rand(.4, 1) * q * .7, col: hex(col), life: rand(.8, 1.6) });
+}
+const popup = (x, y, z, text, color = '#f6f1e6', size = 17) => popups.push({ x, y, z, text, color, size, t: .9 });
+const multiplier = () => Math.min(5, 1 + Math.floor(combo / 10));
+
+/* ================= 전투 ================= */
+function damage(e, n) {
+  if (e.hp <= 0) return;
+  e.hp -= n; e.hit = .07;
+  if (e.hp > 0) return;
+  combo++; comboT = 3; kills++;
+  const pts = (e.boss ? 5000 * stage : TYPES[e.type].score) * multiplier();
+  score += pts; popup(e.x, e.y + 2, e.z, '+' + pts.toLocaleString(), e.boss ? '#ffc145' : '#fff4dc', e.boss ? 30 : 17);
+  if (e.boss) {
+    wrecks.push({ mesh: e.mesh, x: e.x, y: e.y, z: e.z, vx: 2, vy: 0, vz: 5, yaw: e.yaw, pitch: 0, roll: 0, spin: .18, life: 2.6, size: 9, boss: true });
+    boss = null; bullets = []; clearT = 4.2; shake = 1.2; white = .5;
+    for (const k of ['P', 'H']) dropItem(e.x + (k === 'P' ? -4 : 4), e.y, e.z, k);
+    banner = { text: '보스 격추!', sub: `스테이지 ${stage} 완료`, t: 3 }; sfx.big(); sfx.clear();
+  } else {
+    const big = e.type === 'bomber', d = TYPES[e.type];
+    explode(e.x, e.y, e.z, big ? 5 : 1.8, d.col); sfx.kill(); shake = Math.max(shake, big ? .5 : .12);
+    if (e.type !== 'boat' && (big || Math.random() < .3)) wrecks.push({ mesh: e.mesh, x: e.x, y: e.y, z: e.z, vx: rand(-9, 9), vy: 3, vz: 20, yaw: e.yaw, pitch: 0, roll: e.roll, spin: rand(-5, 5), life: 1.5, size: big ? 4 : 1.5 });
+    dropN++; // 8기마다 아이템 보장, 폭격기는 항상
+    if (big || dropN >= 8) { dropN = 0; dropItem(e.x, e.y, e.z); }
+  }
+}
+function dropItem(x, y, z, kind) {
+  if (!kind) { const pool = ['B', 'S']; if (p.level < 5) pool.push('P', 'P', 'P'); if (p.hp < MAX_HP) pool.push('H', 'H'); kind = pick(pool); }
+  items.push({ x: clamp(x, -XR, XR), y: clamp(y, 5, 17), z: Math.min(z, -40), kind, t: 0 });
+}
+function hurt() {
+  if (p.inv > 0 || p.rollT > 0 || p.hp <= 0) return;
+  hurtFx = 1; shake = .8; sfx.hurt();
+  if (p.shield > 0) { p.shield = 0; p.inv = 1; popup(p.x, p.y + 2, 0, '보호막 파괴', ITEMS.S[0]); return; }
+  p.hp--; p.inv = 1.8; combo = 0; explode(p.x, p.y, -1, 1);
+  if (p.hp <= 0) { explode(p.x, p.y, 0, 6, '#f4efe2'); sfx.big(); overT = 2; }
+}
+function takeItem(k) {
+  let bonus = false;
+  if (k === 'P') p.level < 5 ? p.level++ : bonus = true;
+  if (k === 'H') p.hp < MAX_HP ? p.hp++ : bonus = true;
+  if (k === 'B') p.bombs < 5 ? p.bombs++ : bonus = true;
+  if (k === 'S') p.shield = 10;
+  if (bonus) score += 500;
+  popup(p.x, p.y + 2.4, 0, bonus ? '+500' : ITEMS[k][1], ITEMS[k][0], 20); sfx.item();
+}
+const alive = () => mode === 'play' && p.hp > 0;
+function useBomb() {
+  if (!alive() || p.bombs <= 0) return;
+  p.bombs--; white = .8; shake = 1; p.inv = Math.max(p.inv, 1.3); bullets = [];
+  spark(0, 10, -50, 0, 0, 0, .8, 4, [2, 1.4, .8], 2, 190); spark(0, 10, -70, 0, 0, 0, .5, 50, [2, 1.1, .4]); for (let i = 0; i < 14; i++) spark(rand(-26, 26), rand(3, 24), rand(-110, -55), 0, 2, 10, rand(.8, 1.5), rand(5, 9), FIRE[0], 4, 8);
+  for (const e of [...enemies]) if (e.z > -230) damage(e, e.boss ? 60 : 30);
+  sfx.big();
+}
+function useRoll() {
+  if (!alive() || p.rollCd > 0) return;
+  p.rollDir = Math.abs(p.vx) > 1 ? Math.sign(p.vx) : (p.x > 0 ? -1 : 1); p.rollT = .6; p.rollCd = 2; sfx.roll();
+}
+function useMissiles() {
+  if (!alive() || p.missiles < 1) return;
+  const t = enemies.filter(e => e.hp > 0 && e.z > -210 && e.z < -8).sort((a, b) => b.z - a.z);
+  if (!t.length) return;
+  const n = Math.floor(p.missiles); p.missiles -= n;
+  for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1; missiles.push({ x: p.x + s * 1.6, y: p.y - .3, z: 0, vx: s * rand(10, 20), vy: rand(-2, 16), vz: -30, e: t[i % t.length], t: 0 }); }
+  sfx.missile();
+}
+// 기수 앞쪽 가까운 적에게 조준을 살짝 보정해 준다
+function findLock() {
+  let bestD = 1, r = null;
+  for (const e of enemies) {
+    if (e.hp <= 0 || e.z > -9 || e.z < -215) continue;
+    const d = Math.hypot(Math.max(0, Math.abs(e.x - p.x) - e.r[0]), Math.max(0, Math.abs(e.y - p.y) - e.r[1])) / (4.2 - e.z * .012) + e.z * -.0006;
+    if (d < bestD) { bestD = d; r = e; }
+  }
+  return r;
+}
+function playerFire() {
+  const S = 230, L = p.level; let d = [0, 0, -1];
+  if (lock) { const t = -lock.z / (S + lock.vz); d = norm([lock.x + lock.vx * t - p.x, lock.y + lock.vy * t - p.y, lock.z + lock.vz * t]); }
+  const s = (ox, ax = 0, ay = 0, dmg = 1) => shots.push({ x: p.x + ox, y: p.y - .1, z: -2, vx: (d[0] + ax) * S + 0, vy: (d[1] + ay) * S, vz: d[2] * S, dmg, t: 0 });
+  if (L === 1) s(0, 0, 0, 1.2); else { s(-1.1); s(1.1); }
+  if (L >= 3) { s(-2, -.05); s(2, .05); }
+  if (L >= 4) { s(0, 0, .05); s(0, 0, -.05); }
+  if (L >= 5) s(0, 0, 0, 1.5);
+  p.cool = .13; sfx.shoot();
+  spark(p.x, p.y - .1, -4.4, 0, 0, 0, .05, .8, [2.4, 1.5, .6]);
+}
+
+/* ================= 입력 ================= */
+const keys = new Set();
+let mouse = null, firing = false, drag = null;
+const MOVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // 발사 키를 누른 채 격추돼도 결과 화면이 바로 넘어가지 않게 한다
+  if ((mode === 'play' && (e.code === 'Space' || e.code.startsWith('Arrow'))) || (e.code === 'Space' && e.repeat)) e.preventDefault();
+  keys.add(e.code);
+  if (MOVE.includes(e.code)) mouse = null;
+  if (e.repeat) return;
+  if (e.code === 'KeyX') useBomb();
+  if (e.code === 'KeyC') useMissiles();
+  if (e.code.startsWith('Shift')) useRoll();
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyM') toggleMute();
+});
+addEventListener('keyup', e => keys.delete(e.code));
+view.addEventListener('contextmenu', e => e.preventDefault());
+view.addEventListener('pointerdown', e => {
+  if (mode !== 'play') return;
+  if (e.pointerType === 'mouse') { if (e.button === 0) { firing = true; view.setPointerCapture(e.pointerId); } if (e.button === 2) useMissiles(); }
+  else if (!drag) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, tx: p.x, ty: p.y }; view.setPointerCapture(e.pointerId); }
+});
+view.addEventListener('pointermove', e => {
+  if (mode !== 'play') return;
+  if (e.pointerType === 'mouse') mouse = { x: clamp((e.clientX / vw * 2 - 1) * 19, -XR, XR), y: clamp(11 - (e.clientY / vh * 2 - 1) * 12, YMIN, YMAX) };
+  else if (drag && e.pointerId === drag.id) {
+    const k = 46 / Math.min(vw, vh);
+    drag.tx = clamp(drag.tx + (e.clientX - drag.x) * k, -XR, XR); drag.ty = clamp(drag.ty - (e.clientY - drag.y) * k, YMIN, YMAX); drag.x = e.clientX; drag.y = e.clientY;
+  }
+});
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (e.pointerType === 'mouse') { if (e.button <= 0) firing = false; } else if (drag && e.pointerId === drag.id) drag = null; });
+
+/* ================= 갱신 ================= */
+function updateWorld(dt) {
+  clock += dt; scroll += dt * 62; blendTheme(dt);
+  for (const c of clouds) { c.z += 62 * dt; if (c.z > (mode === 'menu' ? 330 : 60)) Object.assign(c, makeCloud(mode === 'menu' ? -150 : -430)); }
+  for (const q of parts) { q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.w += q.grow * dt; const f = Math.exp(-2.2 * dt); q.vx *= f; q.vy *= f; }
+  parts = parts.filter(q => q.life > 0);
+  for (const c of chunks) { c.life -= dt; c.vy -= 24 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.rx += c.w * dt; c.ry += c.w * .7 * dt; }
+  chunks = chunks.filter(c => c.life > 0 && c.y > 0 && c.z < 12);
+  for (const w of wrecks) {
+    w.life -= dt; w.vy -= (w.boss ? 7 : 16) * dt; w.x += w.vx * dt; w.y += w.vy * dt; w.z += w.vz * dt; w.roll += w.spin * dt; w.pitch -= dt * (w.boss ? .15 : .5);
+    if (Math.random() < dt * 40) spark(w.x, w.y, w.z, rand(-2, 2), 3, 12, rand(.9, 1.6), w.size * .55, SMOKE, 3, 3);
+    if (Math.random() < dt * 30) spark(w.x, w.y, w.z, rand(-3, 3), rand(-3, 3), 8, .5, w.size * .45, FIRE[0], 4, 1.5);
+    if (w.boss && Math.random() < dt * 9) { explode(w.x + rand(-11, 11), w.y + rand(-4, 4), w.z + rand(-4, 8), rand(2, 4), '#68737f'); sfx.kill(); }
+    if (w.life <= 0 || w.y < .5) { w.life = 0; explode(w.x, Math.max(1, w.y), w.z, w.size, '#555555'); if (w.boss) { shake = 1.2; white = .35; sfx.big(); } }
+  }
+  wrecks = wrecks.filter(w => w.life > 0);
+  for (const t of popups) { t.t -= dt; t.y += 3 * dt; } popups = popups.filter(t => t.t > 0);
+  for (const i of [0, 1]) { // 날개 끝 비행운. 급하게 움직일수록 짙어진다
+    const tr = trails[i]; for (const q of tr) q[2] += 58 * dt;
+    if (p.hp > 0) tr.unshift([...place(i ? 3.42 : -3.42, -.1, 2.3), clamp((Math.abs(p.vx) + Math.abs(p.vy) * .7) / 26 - .12, .07, 1)]);
+    while (tr.length > 26 || (tr.length && tr[tr.length - 1][2] > 24)) tr.pop();
+  }
+}
+const pose = () => ({ yaw: -p.vx * .011, pitch: p.vy * .016, roll: -p.vx * .03 - (p.rollT > 0 ? p.rollDir * (1 - p.rollT / .6) * TAU : 0) });
+function place(x, y, z) { const a = pose(), m = model(p.x, p.y, 0, a.yaw, a.pitch, a.roll); return [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; }
+
+function update(dt) {
+  updateWorld(dt);
+  shake = Math.max(0, shake - dt * 1.8); white = Math.max(0, white - dt * 1.7); hurtFx = Math.max(0, hurtFx - dt * 1.8);
+  if (banner && (banner.t -= dt) <= 0) banner = null;
+  if (p.hp > 0) updatePlayer(dt); else if ((overT -= dt) <= 0) return gameOver();
+  if (clearT > 0) { if ((clearT -= dt) <= 0) startStage(stage + 1); }
+  else if (bossWait > 0) { if ((bossWait -= dt) <= 0) spawnBoss(); }
+  else if (!boss) {
+    stageTime += dt;
+    if (stageTime >= STAGE_TIME) { bossWait = 3.2; banner = { text: BOSSES[(stage - 1) % 3].name, sub: '경고: 거대 적기 접근', t: 3, warn: true }; sfx.warn(); }
+    else if ((spawnT -= dt) <= 0) spawnWave();
+  }
+  if (combo && (comboT -= dt) <= 0) combo = 0;
+
+  for (const e of enemies) {
+    const ox = e.x, oy = e.y, oz = e.z;
+    e.t += dt; e.hit = Math.max(0, e.hit - dt); e.boss ? moveBoss(e, dt) : moveEnemy(e, dt);
+    e.vx = (e.x - ox) / dt; e.vy = (e.y - oy) / dt; e.vz = (e.z - oz) / dt;
+    if (!e.boss && e.type !== 'boat') e.roll += (clamp(e.vx * .045, -1.1, 1.1) - e.roll) * ease(6, dt);
+  }
+  lock = p.hp > 0 ? findLock() : null;
+  for (const s of shots) {
+    s.t += dt; const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, nz = s.z + s.vz * dt;
+    for (const e of enemies) if (e.hp > 0 && hits(e, s, nx, ny, nz, .5)) {
+      s.dead = true; spark(nx, ny, e.z + e.r[2] * .6, 0, 4, 10, .14, 1, [1, .85, .5]); if (e.boss) sfx.hit(); damage(e, s.dmg); break;
+    }
+    s.x = nx; s.y = ny; s.z = nz;
+  }
+  shots = shots.filter(s => !s.dead && s.t < 1.1);
+  for (const m of missiles) {
+    m.t += dt;
+    if (!m.e || m.e.hp <= 0) m.e = enemies.filter(e => e.hp > 0 && e.z < -5).sort((a, b) => b.z - a.z)[0];
+    if (m.e && m.t > .15) { const d = norm([m.e.x - m.x, m.e.y - m.y, m.e.z - m.z]), k = ease(4 + m.t * 9, dt); m.vx += (d[0] * 120 - m.vx) * k; m.vy += (d[1] * 120 - m.vy) * k; m.vz += (d[2] * 120 - m.vz) * k; } else m.vz -= 90 * dt;
+    const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt, nz = m.z + m.vz * dt;
+    spark(m.x, m.y, m.z, 0, 0, 12, .8, .28, DUST, 3, 1.3); spark(m.x, m.y, m.z, 0, 0, 10, .1, .7, [3, 1.4, .4]);
+    for (const e of enemies) if (e.hp > 0 && hits(e, m, nx, ny, nz, .8)) { m.dead = true; explode(nx, ny, nz, 1.3); damage(e, 7); break; }
+    m.x = nx; m.y = ny; m.z = nz;
+  }
+  missiles = missiles.filter(m => !m.dead && m.t < 4);
+  for (const b of bullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    if (p.hp <= 0) continue;
+    const dx = b.x - p.x, dy = b.y - p.y;
+    if (p.rollT > 0 && Math.abs(b.z) < 3.5 && Math.hypot(dx, dy) < 4) { b.dead = true; score += 20; spark(b.x, b.y, b.z, 0, 0, 0, .25, 1, [.5, .9, 1], 2, 8); }
+    else if (Math.abs(b.z) < 1.3 && Math.hypot(dx / 1.5, dy / .9) < 1) { b.dead = true; hurt(); }
+  }
+  bullets = bullets.filter(b => !b.dead && b.z < 11 && b.y > -1);
+  if (p.hp > 0) for (const e of enemies) if (e.hp > 0 && Math.abs(e.z) < e.r[2] * .6 + 1 && Math.abs(e.x - p.x) < e.r[0] * .75 + 1 && Math.abs(e.y - p.y) < e.r[1] * .7 + .5) {
+    const safe = p.inv > 0 || p.rollT > 0; hurt(); if (!safe) damage(e, 6);
+  }
+  for (const i of items) {
+    i.t += dt; i.z += (i.z > -25 ? 20 : 34) * dt;
+    const d = Math.hypot(i.x - p.x, i.y - p.y);
+    if (p.hp > 0 && i.z > -40 && d < 9) { const k = ease(3.2, dt); i.x += (p.x - i.x) * k; i.y += (p.y - i.y) * k; }
+    if (p.hp > 0 && Math.abs(i.z) < 3 && d < 4) { i.dead = true; takeItem(i.kind); }
+  }
+  items = items.filter(i => !i.dead && i.z < 10);
+  enemies = enemies.filter(e => e.hp > 0 && e.z < 12 && !e.gone);
+}
+// 이동 구간(선분)과 타원체의 충돌. 빠른 탄환이 적을 통과하지 않게 한다
+function hits(e, s, nx, ny, nz, pad) {
+  const rx = e.r[0] + pad, ry = e.r[1] + pad, rz = e.r[2] + pad, ax = (s.x - e.x) / rx, ay = (s.y - e.y) / ry, az = (s.z - e.z) / rz;
+  const dx = (nx - s.x) / rx, dy = (ny - s.y) / ry, dz = (nz - s.z) / rz, t = clamp(-(ax * dx + ay * dy + az * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
+  return (ax + dx * t) ** 2 + (ay + dy * t) ** 2 + (az + dz * t) ** 2 < 1;
+}
+function updatePlayer(dt) {
+  const k = (...c) => c.some(x => keys.has(x)) ? 1 : 0;
+  let tx = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'), ty = k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS');
+  const l = tx && ty ? Math.SQRT1_2 : 1, goal = drag ? { x: drag.tx, y: drag.ty } : mouse;
+  if (tx || ty) { tx *= 25 * l; ty *= 21 * l; } else if (goal) { tx = clamp((goal.x - p.x) * 8, -42, 42); ty = clamp((goal.y - p.y) * 8, -36, 36); }
+  if (p.rollT > 0) tx += p.rollDir * 15;
+  const a = ease(11, dt); p.vx += (tx - p.vx) * a; p.vy += (ty - p.vy) * a;
+  p.x += p.vx * dt; p.y += p.vy * dt;
+  if (Math.abs(p.x) > XR) { p.x = clamp(p.x, -XR, XR); p.vx = 0; } if (p.y < YMIN || p.y > YMAX) { p.y = clamp(p.y, YMIN, YMAX); p.vy = 0; }
+  for (const t of ['inv', 'shield', 'rollT', 'rollCd']) p[t] = Math.max(0, p[t] - dt);
+  p.missiles = Math.min(MAX_MISSILE, p.missiles + dt / 2.4); p.cool -= dt;
+  if (p.y < 5 && Math.random() < dt * 50) spark(p.x + rand(-1.5, 1.5), .3, 2, rand(-5, 5), rand(3, 8), 30, .6, .3, DUST, 3, 1.9);
+  if ((keys.has('Space') || firing || drag) && p.cool <= 0) playerFire();
+}
+function moveEnemy(e, dt) {
+  const sp = 1 + Math.min(stage - 1, 8) * .05;
+  if (e.type === 'scout') e.z += 48 * sp * dt;
+  else if (e.type === 'weaver') { e.z += 42 * sp * dt; const a = e.t * 1.7 - e.ph; e.x = Math.cos(a) * 10; e.y = 11.5 + Math.sin(a) * 5.5; }
+  else if (e.type === 'fighter') {
+    if (e.t < 10) { const goal = -72; e.z += Math.min(75, (goal - e.z) * 1.1 + 4) * dt * (e.z < goal ? 1 : 0); e.x = e.x0 + Math.sin(e.t * 1.1 + e.ph) * 5; e.y = e.y0 + Math.cos(e.t * .9 + e.ph) * 2.5; }
+    else { e.y += 20 * dt; e.z -= 25 * dt; e.pitch += dt * .5; if (e.y > 48) e.gone = true; }
+  } else if (e.type === 'diver') {
+    if (!e.v) { e.z += 46 * dt; e.y -= 2 * dt; if (e.z > -105) { const d = norm([p.x - e.x, p.y - e.y, -e.z]), s = 62 * sp; e.v = d.map(k => k * s); e.pitch = Math.asin(d[1]); e.yaw = Math.PI + Math.atan2(d[0], d[2]); } }
+    else { e.x += e.v[0] * dt; e.y += e.v[1] * dt; e.z += e.v[2] * dt; spark(e.x, e.y, e.z - 2, 0, 0, 4, .35, .6, [2.4, .8, .25]); }
+    return;
+  } else if (e.type === 'boat') e.z += 40 * dt;
+  else e.z += (e.z < -95 ? 50 : 11) * dt;
+
+  if (e.z > -32 || e.z < -165 || (e.fire -= dt) > 0) return;
+  const t = e.type;
+  if (t === 'scout') { if (Math.random() < .25 + stage * .06) fireAt(e, p.x, p.y); e.fire = 2.2; }
+  else if (t === 'weaver') { if (Math.random() < .45) fireAt(e, p.x + rand(-3, 3), p.y + rand(-2, 2)); e.fire = 2; }
+  else if (t === 'fighter') { if (e.t < 10) for (const s of [-1, 1]) fireAt(e, p.x + p.vx * .25 + s * .8, p.y, undefined, s * 1.5); e.fire = Math.max(.9, 1.8 - stage * .1); }
+  else if (t === 'boat') { fireAt(e, p.x, p.y, undefined, 0, 2); e.fire = 1.3; }
+  else { for (let i = -2; i <= 2; i++) fireAt(e, p.x + i * 4, p.y + Math.abs(i)); e.fire = 1.9; }
+}
+function moveBoss(e, dt) {
+  const stay = -76;
+  if (e.z < stay - 2) { e.z += Math.max(6, (stay - e.z) * 1.3) * dt; e.t = 0; return; }
+  e.x = Math.sin(e.t * .5) * 9; e.y = 13 + Math.sin(e.t * .8) * 3.2;
+  if (e.kind === 2) e.yaw += dt * .5; else { e.roll = Math.cos(e.t * .5) * .13; e.yaw = Math.PI + Math.cos(e.t * .5) * .1; }
+  const rage = e.hp < e.max * .4; if (rage && Math.random() < dt * 14) spark(e.x + rand(-9, 9), e.y + rand(-1, 3), e.z, 0, 4, 12, 1, 1.4, SMOKE, 3, 3);
+  if ((e.patT -= dt) <= 0) { e.pat = (e.pat + 1) % 4; e.patT = 6; e.fire = 1; }
+  if ((e.fire -= dt) > 0) return;
+  if (e.pat === 0) { // 조준 부채꼴
+    const n = rage ? 3 : 2; for (let i = -n; i <= n; i++) fireAt(e, p.x + i * 3.6, p.y, undefined, i * 2.5, -2); e.fire = rage ? .7 : .95;
+  } else if (e.pat === 1) { // 나선
+    e.spin += .42; const r = 3 + 11 * Math.abs(Math.sin(e.spin * .13)); for (let i = 0; i < (rage ? 3 : 2); i++) { const a = e.spin + i * TAU / (rage ? 3 : 2); fireAt(e, Math.cos(a) * r, 11 + Math.sin(a) * r * .7); } e.fire = .12;
+  } else if (e.pat === 2) { // 조여드는 고리
+    const n = 12 + Math.min(stage, 6), r = rage ? 4.5 : 6; for (let i = 0; i < n; i++) { const a = i / n * TAU; fireAt(e, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r * .8, undefined, Math.cos(a) * 6, Math.sin(a) * 3); } fireAt(e, p.x, p.y); e.fire = rage ? 1.1 : 1.5;
+  } else { // 빈틈이 있는 탄막 벽
+    const gap = rand(-11, 11); for (let i = -7; i <= 7; i++) if (Math.abs(i * 2.3 - gap) > 3.3) for (const y of [6, 11, 16]) fireAt(e, i * 2.3, y, bulletSpeed() * .85, i); e.fire = rage ? 1.5 : 2.1;
+  }
+}
+
+/* ================= 그리기 ================= */
+const LIGHT = norm([-.5, .72, .62]);
+let VP = new Float32Array(16);
+function put(x0, y0, z0, x1, y1, z1, w, kind, c, a = 1) {
+  if (fxN >= FX_MAX) return; const o = fxN++ * 12;
+  fx[o] = x0; fx[o + 1] = y0; fx[o + 2] = z0; fx[o + 3] = x1; fx[o + 4] = y1; fx[o + 5] = z1; fx[o + 6] = w; fx[o + 7] = kind; fx[o + 8] = c[0]; fx[o + 9] = c[1]; fx[o + 10] = c[2]; fx[o + 11] = a;
+}
+function use(name, extra = {}) {
+  const { p: pr, u } = prog[name]; gl.useProgram(pr);
+  const all = { uCam: [cam.px, cam.py, cam.pz], uZen: cur.zen, uHor: cur.hor, uSun: norm(cur.sun), uLight: LIGHT, uLightCol: cur.light, uGround: cur.ground, uL0: cur.l0, uL1: cur.l1, uL2: cur.l2, uSnow: cur.snow, uTime: clock % 1000, uScroll: scroll, uOff: mode === 'menu' ? 256 : 0, uH: cur.h, uTh: cur.th, ...extra };
+  for (const k in all) if (u[k]) { const v = all[k]; typeof v === 'number' ? gl.uniform1f(u[k], v) : v.length === 16 ? gl.uniformMatrix4fv(u[k], false, v) : gl['uniform' + v.length + 'fv'](u[k], v); }
+  if (u.uShadow) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowTex); gl.uniform1i(u.uShadow, 1); }
+  if (u.uNoise) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.uniform1i(u.uNoise, 3); }
+  gl.activeTexture(gl.TEXTURE0);
+  return u;
+}
+function draw(v) { gl.bindVertexArray(v.a); gl.drawArrays(gl.TRIANGLES, 0, v.n); }
+function drawGrid() { gl.bindVertexArray(land.a); gl.drawElements(gl.TRIANGLES, land.n, gl.UNSIGNED_INT, 0); }
+function updateCamera(dt) {
+  const k = ease(7, dt);
+  if (mode === 'menu') { // 기체 옆을 천천히 도는 소개 시점
+    const a = Math.sin(clock * .16) * .45 - 2.3, wide = vw > 700, d = wide ? 11.3 : 12.5, sx = Math.sin(a) * d, cz = Math.cos(a) * d, off = wide ? 2.9 : 0;
+    Object.assign(cam, { x: p.x + sx, y: p.y + .7 + Math.sin(clock * .23) * .7, z: cz, tx: p.x - cz / d * off, ty: p.y - (wide ? .1 : 2.7), tz: sx / d * off, roll: 0 });
+  } else {
+    const fx2 = vw < vh ? .93 : .74; // 세로 화면은 좌우가 좁아 더 바짝 따라간다
+    cam.x += (p.x * fx2 - cam.x) * k; cam.y += (p.y * .74 + 5 - cam.y) * k; cam.z += (13.5 - cam.z) * k;
+    cam.tx += (p.x * (fx2 + .1) - cam.tx) * k; cam.ty += (p.y * .84 + 1.5 - cam.ty) * k; cam.tz += (-32 - cam.tz) * k;
+    cam.roll += ((calm ? 0 : p.vx * .0035) - cam.roll) * k;
+  }
+}
+const PANEL = { bomber: .6, boat: .7, boss0: .36, boss1: .3, boss2: .34 };
+function render() {
+  const j = calm ? 0 : shake * .55, e = [cam.x + rand(-j, j), cam.y + rand(-j, j), cam.z], t = [cam.tx, cam.ty, cam.tz];
+  [cam.px, cam.py, cam.pz] = e;
+  const asp = vw / vh, base = mode === 'menu' ? .8 : 1, fov = clamp(Math.max(base, 2 * Math.atan(.56 / asp)), .8, 1.65);
+  const V = lookAt(e, t, [Math.sin(cam.roll), Math.cos(cam.roll), 0]), P = perspective(fov, asp, .5, 900); VP = mul(P, V);
+
+  // 그릴 물체 모으기
+  const objs = [], add = (m, M, flash = 0, tint = [1, 1, 1]) => objs.push({ m: mesh[m], M, flash, tint, panel: PANEL[m] || 1 });
+  const seen = p.hp > 0 && (p.inv <= 0 || mode === 'menu' || p.rollT > 0 || Math.floor(clock * 14) % 2);
+  if (seen) { const a = pose(); add('player', model(p.x, p.y, 0, a.yaw, a.pitch, a.roll)); }
+  for (const o of enemies) add(o.mesh, model(o.x, o.y, o.z, o.yaw, o.pitch, o.roll), o.hit > 0 ? (o.boss ? .012 : .5) : 0);
+  for (const w of wrecks) add(w.mesh, model(w.x, w.y, w.z, w.yaw, w.pitch, w.roll), 0, [.3, .26, .25]);
+  for (const c of chunks) add('chunk', model(c.x, c.y, c.z, c.ry, c.rx, 0, c.s), 0, c.col);
+  for (const i of items) add('item', model(i.x, i.y, i.z, Math.sin(i.t * 2) * .6, 0, i.t), 0, hex(ITEMS[i.kind][0]));
+  for (const m of missiles) { const d = norm([m.vx, m.vy, m.vz]); add('missile', model(m.x, m.y, m.z, Math.atan2(-d[0], -d[2]), Math.asin(d[1]))); }
+
+  // 1) 그림자 지도
+  const ctr = [0, 5, -48], LV = lookAt([ctr[0] + LIGHT[0] * 130, ctr[1] + LIGHT[1] * 130, ctr[2] + LIGHT[2] * 130], ctr, [0, 1, 0]), LVP = mul(ortho(46, 62, 10, 260), LV);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFbo); gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
+  let u = use('depth', { uVP: LVP });
+  for (const o of objs) { gl.uniformMatrix4fv(u.uM, false, o.M); draw(o.m); }
+
+  // 2) 장면
+  gl.bindFramebuffer(gl.FRAMEBUFFER, rt.ms); gl.viewport(0, 0, rt.w, rt.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const sc = { uVP: VP, uLVP: LVP };
+  u = use('mesh', sc);
+  for (const o of objs) { gl.uniformMatrix4fv(u.uM, false, o.M); gl.uniform3fv(u.uTint, o.tint); gl.uniform1f(u.uFlash, o.flash); gl.uniform1f(u.uPanel, o.panel); draw(o.m); }
+  use('land', sc); drawGrid();
+  if (treeGrow > .01) { use('tree', { ...sc, uGrow: treeGrow }); gl.bindBuffer(gl.ARRAY_BUFFER, treeBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, trees); const m = mesh['tree' + treeKind]; gl.bindVertexArray(m.a); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, TREES); }
+  if (cur.h[3] < .9) { use('water', { ...sc, uDeep: cur.deep, uShal: cur.shal }); drawGrid(); }
+  const th = Math.tan(fov / 2), ax = (i, s) => [V[i] * s, V[i + 4] * s, V[i + 8] * s];
+  gl.depthFunc(gl.LEQUAL); use('sky', { uRt: ax(0, th * asp), uUp: ax(1, th), uFw: ax(2, -1), uStars: cur.stars }); draw(screenTri); gl.depthFunc(gl.LESS);
+
+  // 3) 구름 → 연기·화염 → 빛 → 탄환 순으로 겹친다
+  fxN = 0;
+  for (const c of [...clouds].sort((a, b) => a.z - b.z)) { const f = clamp((c.z + 430) / 100, 0, 1); for (const q of c.puffs) put(c.x + q[0] * c.s, c.y + q[1] * c.s, c.z + q[2] * c.s, c.x + q[0] * c.s, c.y + q[1] * c.s, c.z + q[2] * c.s, q[3] * c.s, 5 + q[4], cur.cloud, f * .95); }
+  for (const q of parts.filter(q => q.kind > 2).sort((a, b) => a.z - b.z)) { const f = q.life / q.max * (p.hp > 0 ? clamp(-q.z / 30, .1, 1) : 1); put(q.x, q.y, q.z, q.x, q.y, q.z, q.w, q.kind + q.sd, q.col, q.kind === 3 ? .75 * f : f); } // 기체 앞 시야를 가리지 않게 가까울수록 옅게
+  for (const q of parts) if (q.kind < 3) { const f = q.life / q.max; put(q.x, q.y, q.z, q.x - q.vx * .035, q.y - q.vy * .035, q.z - q.vz * .035, q.w * (q.kind ? 1 : .4 + .6 * f), q.kind, q.col, f); }
+  for (const tr of trails) for (let i = 1; i < tr.length; i++) { const a = tr[i - 1], b = tr[i]; put(a[0], a[1], a[2], b[0], b[1], b[2], .05 + i * .005, 0, [.75, .82, .9], (b[3] * i / tr.length) * .8); }
+  if (seen) for (const s of [-1, 1]) { // 애프터버너
+    const a = place(s * .68, 0, 3.25), L = 3.1 + Math.sin(clock * 47 + s) * .25 + clamp(p.vy, 0, 20) * .05, b = place(s * .68, 0, 3.25 + L);
+    put(...a, ...b, .36, 6, [1.9, .62, .2], 1.5); put(...a, ...a, .9, 0, [1.8, .8, .35], .7);
+  }
+  for (const o of enemies) if (!o.boss && o.type !== 'boat' && o.type !== 'bomber' && o.z > -150) put(o.x, o.y, o.z - 2.4, o.x - o.vx * .03, o.y - o.vy * .03, o.z - 5, .32, 6, o.type === 'weaver' ? [.9, .4, 2] : [2, .6, .2], 1);
+  if (p.hp > 0 && p.shield > 0 && (p.shield > 2 || Math.floor(clock * 8) % 2)) { put(p.x, p.y, 0, p.x, p.y, 0, 4.1, 2, [.5, 1.3, 2], 1); put(p.x, p.y, 0, p.x, p.y, 0, 4.4, 0, [.1, .3, .5], .5); }
+  for (const s of shots) put(s.x, s.y, s.z, s.x - s.vx * .026, s.y - s.vy * .026, s.z - s.vz * .026, .15, 1, [2.4, 1.1, .25]);
+  for (const b of bullets) { put(b.x, b.y, b.z, b.x, b.y, b.z, 1.5, 0, [1.4, .06, .16], .45); put(b.x, b.y, b.z, b.x, b.y, b.z, .68, 1, [1.7, .03, .14]); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  use('fx', { uV: V, uP: P, uLV: [0, 1, 2].map(i => V[i] * LIGHT[0] + V[i + 4] * LIGHT[1] + V[i + 8] * LIGHT[2]) }); gl.bindVertexArray(fxVao); gl.bindBuffer(gl.ARRAY_BUFFER, fxBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, fx, 0, fxN * 12);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fxN); gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+
+  // 4) 빛 번짐, 햇살, 색 보정
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, rt.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, rt.scene.f); gl.blitFramebuffer(0, 0, rt.w, rt.h, 0, 0, rt.w, rt.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  const pass = (src, dst, dx, dy, cut = 0, name = 'blur') => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.viewport(0, 0, dst.w, dst.h); gl.bindTexture(gl.TEXTURE_2D, src.t); const q = use(name, { uD: name === 'rays' ? [dx, dy] : [dx / dst.w, dy / dst.h], uCut: cut }); gl.uniform1i(q.uT, 0); draw(screenTri); };
+  pass(rt.scene, rt.a, .5, .5, 1.15);
+  const sd = norm(cur.sun), sw = VP[3] * sd[0] + VP[7] * sd[1] + VP[11] * sd[2], sx = (VP[0] * sd[0] + VP[4] * sd[1] + VP[8] * sd[2]) / sw, sy = (VP[1] * sd[0] + VP[5] * sd[1] + VP[9] * sd[2]) / sw;
+  const ray = sw > 0 ? cur.ray * (1 - sstep(.9, 1.5, Math.max(Math.abs(sx), Math.abs(sy)))) : 0;
+  if (ray > 0) pass(rt.a, rt.ray, sx * .5 + .5, sy * .5 + .5, 0, 'rays');
+  pass(rt.a, rt.b, 1, 0); pass(rt.b, rt.a, 0, 1); pass(rt.a, rt.c1, 1, 0); pass(rt.c1, rt.c2, 0, 1); pass(rt.c2, rt.c1, 2, 0); pass(rt.c1, rt.c2, 0, 2);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, rt.w, rt.h);
+  u = use('post', { uHurt: hurtFx * .8, uWhite: white * (calm ? .15 : .5), uRay: ray, uTime: clock % 10 });
+  [[u.uT, rt.scene, 0], [u.uB, rt.a, 2], [u.uW, rt.c2, 4], [u.uR, rt.ray, 5]].forEach(([l, r, n]) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, r.t); gl.uniform1i(l, n); });
+  draw(screenTri);
+  for (const n of [5, 4, 2, 0]) { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, null); } // 다음 프레임에서 그릴 대상과 겹치지 않게 해제
+}
+function project(x, y, z) {
+  const w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15]; if (w < .5) return null;
+  return { x: ((VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w * .5 + .5) * vw, y: (.5 - (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w * .5) * vh, k: vh * .9 / w };
+}
+function text2(s, x, y, size, color) {
+  g2.font = `700 ${size}px Bahnschrift,"Malgun Gothic","Apple SD Gothic Neo",sans-serif`; g2.textAlign = 'center'; g2.lineJoin = 'round'; g2.lineWidth = Math.max(2.5, size * .14); g2.strokeStyle = 'rgba(9,16,28,.6)'; g2.strokeText(s, x, y); g2.fillStyle = color; g2.fillText(s, x, y);
+}
+// 어두운 밑선을 함께 그어 밝은 하늘에서도 보이게 한다
+function stroke2(color, width, path) { for (const [c, w] of [['rgba(9,16,28,.45)', width + 2.4], [color, width]]) { g2.strokeStyle = c; g2.lineWidth = w; g2.beginPath(); path(); g2.stroke(); } }
+function drawMarks() {
+  g2.clearRect(0, 0, vw, vh); if (mode === 'menu') return;
+  if (p.hp > 0) {
+    const aimAt = d => lock ? project(p.x + (lock.x - p.x) * d / lock.z, p.y + (lock.y - p.y) * d / lock.z, d) : project(p.x, p.y, d), a = aimAt(-30), b = aimAt(-85);
+    if (a) stroke2('rgba(246,241,230,.9)', 1.6, () => { for (let i = 0; i < 4; i++) { const t = i * TAU / 4 + .32; g2.moveTo(a.x + Math.cos(t) * 23, a.y + Math.sin(t) * 23); g2.arc(a.x, a.y, 23, t, t + TAU / 4 - .64); } });
+    if (b && !lock) stroke2('rgba(246,241,230,.9)', 1.6, () => { g2.moveTo(b.x - 9, b.y); g2.lineTo(b.x - 3, b.y); g2.moveTo(b.x + 3, b.y); g2.lineTo(b.x + 9, b.y); g2.moveTo(b.x, b.y - 9); g2.lineTo(b.x, b.y - 3); g2.moveTo(b.x, b.y + 3); g2.lineTo(b.x, b.y + 9); });
+    if (lock) { // 조준된 적: 모서리 괄호와 내구도
+      const q = project(lock.x, lock.y, lock.z); if (q) {
+        const w = clamp(q.k * lock.r[0] * 1.25, 15, 190), h = clamp(q.k * lock.r[1] * 1.5, 13, 110), c = Math.min(w, h) * .45;
+        stroke2('#ffc861', 2, () => { for (const [i, k] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g2.moveTo(q.x + i * (w - c), q.y + k * h); g2.lineTo(q.x + i * w, q.y + k * h); g2.lineTo(q.x + i * w, q.y + k * (h - c)); } });
+        if (!lock.boss && lock.max > 1) { g2.fillStyle = 'rgba(9,16,28,.6)'; g2.fillRect(q.x - w, q.y + h + 6, w * 2, 4); g2.fillStyle = '#ff6a2b'; g2.fillRect(q.x - w, q.y + h + 6, w * 2 * Math.max(0, lock.hp / lock.max), 4); }
+      }
+    }
+    for (const b of bullets) { // 곧 맞을 탄환이 지나갈 자리를 미리 표시
+      const t = -b.z / b.vz; if (t < 0 || t > .8) continue; const x = b.x + b.vx * t, y = b.y + b.vy * t; if (Math.hypot(x - p.x, y - p.y) > 4) continue;
+      const q = project(x, y, 0); if (!q) continue; g2.strokeStyle = `rgba(255,70,90,${1 - t})`; g2.lineWidth = 2.5; g2.beginPath(); g2.arc(q.x, q.y, 9 + t * 45, 0, TAU); g2.stroke();
+    }
+  }
+  for (const i of items) { const q = project(i.x, i.y, i.z); if (q) text2(i.kind, q.x, q.y + clamp(q.k * .42, 5, 20), clamp(q.k * 1.15, 13, 50), '#fff'); }
+  for (const t of popups) { const q = project(t.x, t.y, t.z); if (q) { g2.globalAlpha = Math.min(1, t.t * 2.5); text2(t.text, clamp(q.x, 60, vw - 60), q.y, t.size, t.color); } }
+  g2.globalAlpha = 1;
+}
+const shown = {};
+const setText = (id, v) => { if (shown[id] !== v) $(id).textContent = shown[id] = v; };
+function drawHud() {
+  setText('score', score.toLocaleString()); setText('combo', combo > 1 ? `${combo}연속 격추, 점수 ${multiplier()}배` : '');
+  setText('stageName', `스테이지 ${stage}`); setText('best', `최고 ${Math.max(best, score).toLocaleString()}`);
+  setText('shield', p.shield > 0 ? `보호막 ${Math.ceil(p.shield)}초` : '');
+  if (shown.power !== p.level) { shown.power = p.level; $('power').querySelectorAll('u').forEach((n, i) => n.classList.toggle('on', i < p.level)); }
+  if (shown.hp !== p.hp) { shown.hp = p.hp; [...$('hp').children].forEach((n, i) => n.classList.toggle('on', i < p.hp)); $('hp').classList.toggle('low', p.hp < 2); }
+  $('bossbar').hidden = !boss; if (boss) { setText('bossName', boss.name); $('bossHp').style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; }
+  const key = banner ? banner.text + banner.sub : '';
+  if (shown.banner !== key) { shown.banner = key; $('banner').textContent = ''; if (banner) { $('banner').append(Object.assign(document.createElement('small'), { textContent: banner.sub }), banner.text); $('banner').classList.toggle('warn', !!banner.warn); } }
+  if (banner) $('banner').style.opacity = clamp(banner.t * 2.5, 0, 1);
+  const skill = (id, f, on, n) => { const b = $(id); b.style.setProperty('--f', clamp(f, 0, 1).toFixed(3)); b.classList.toggle('off', !on); if (shown[id] !== n) { shown[id] = n; b.querySelector('b').textContent = n; } };
+  skill('sRoll', 1 - p.rollCd / 2, p.rollCd <= 0, ''); skill('sMissile', p.missiles / MAX_MISSILE, p.missiles >= 1, String(Math.floor(p.missiles))); skill('sBomb', p.bombs / 5, p.bombs > 0, String(p.bombs));
+}
+
+/* ================= 화면 전환 ================= */
+function setMode(m) {
+  mode = m; drag = mouse = null; firing = false; keys.clear();
+  document.body.classList.toggle('playing', m === 'play');
+  $('overlay').hidden = m === 'play'; $('hud').hidden = m === 'menu'; $('pause').hidden = m !== 'play'; $('help').hidden = m === 'over';
+  if (m === 'menu') { $('title').textContent = '창공의 전투'; $('msg').textContent = '섬과 협곡 사이를 날며\n적 편대와 거대 보스를 격추하세요.' + (best ? `\n최고 점수 ${best.toLocaleString()}` : ''); $('go').textContent = '출격'; }
+  if (m === 'pause') { $('title').textContent = '일시정지'; $('msg').textContent = `현재 점수 ${score.toLocaleString()}`; $('go').textContent = '계속하기'; }
+  m === 'play' ? document.activeElement.blur() : $('go').focus({ preventScroll: true });
+}
+function gameOver() {
+  const record = score > best; if (record) { best = score; store.set('sky3d-best', best); }
+  $('title').textContent = record ? '신기록!' : '임무 실패';
+  $('msg').textContent = `점수 ${score.toLocaleString()}\n최고 ${best.toLocaleString()}\n스테이지 ${stage}, 격추 ${kills}기`; $('go').textContent = '다시 출격';
+  setMode('over');
+}
+function togglePause() { if (mode === 'play') setMode('pause'); else if (mode === 'pause') setMode('play'); }
+function showMute() { $('mute').textContent = muted ? '소리 끔' : '소리 켬'; }
+function toggleMute() { muted = !muted; store.set('sky-mute', muted ? '1' : '0'); if (out) out.gain.value = muted ? 0 : 1; showMute(); }
+$('go').onclick = () => { initAudio(); if (mode !== 'pause') { reset(); beat = 0; } setMode('play'); };
+$('pause').onclick = togglePause;
+$('mute').onclick = () => { toggleMute(); $('mute').blur(); };
+for (const [id, fn] of [['sRoll', useRoll], ['sMissile', useMissiles], ['sBomb', useBomb]]) $(id).onpointerdown = e => { e.preventDefault(); fn(); };
+const autoPause = () => { keys.clear(); firing = false; if (mode === 'play') setMode('pause'); };
+addEventListener('blur', autoPause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+
+/* ================= 루프 ================= */
+let last = 0, slow = 0, frames = 0;
+function tick(dt) {
+  // 프레임이 길면 나눠서 계산해 충돌 판정을 안정시킨다
+  const n = Math.ceil(dt * 60 - .2) || 1;
+  for (let i = 0; i < n; i++) { if (mode === 'play') update(dt / n); else if (mode !== 'pause') updateWorld(dt / n); }
+  if (mode !== 'pause') updateCamera(dt);
+}
+function frame(now) {
+  const raw = (now - last) / 1000 || 0, dt = clamp(raw, .001, .07); last = now;
+  tick(dt); music(); render(); drawMarks(); if (mode !== 'menu') drawHud();
+  // 느린 기기에서는 해상도를 단계적으로 낮춘다
+  if (raw < .3) { slow += raw; if (++frames === 50) { if (slow / 50 > .021 && quality > .5) { quality = Math.max(.5, quality * .85); resize(); } slow = frames = 0; } }
+  requestAnimationFrame(frame);
+}
+function fail(text) { $('title').textContent = '실행할 수 없습니다'; $('msg').textContent = text; $('go').hidden = $('help').hidden = true; }
+if (matchMedia('(pointer: coarse)').matches) $('help').innerHTML = '<div><dt>화면 끌기</dt><dd>비행하며 자동 발사</dd></div><div><dt>오른쪽 아래 버튼</dt><dd>회피, 미사일, 폭탄</dd></div>';
+showMute();
+if (!gl) fail('이 브라우저나 그래픽 장치가 WebGL 2를 지원하지 않습니다.\n최신 크롬이나 엣지에서 열거나 classic-2d.html의 2D 버전을 이용해 주세요.');
+else {
+  view.addEventListener('webglcontextlost', () => { setMode('pause'); fail('그래픽 장치 연결이 끊겼습니다. 페이지를 새로고침해 주세요.'); });
+  buildPrograms(); buildNoise(); buildMeshes(); buildStatic(); reset(); blendTheme(0, true); resize(); setMode('menu');
+  addEventListener('resize', resize); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
